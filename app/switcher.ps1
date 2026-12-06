@@ -27,6 +27,30 @@ function Update-Status {
     $ui.BridgeStatus.Text = Get-SwitcherStatus
 }
 
+function Get-SwitcherSettings {
+    $file = Join-Path $script:Root 'runtime\settings.json'
+    $autoStart = $true
+    $autoUpdate = $true
+    if (Test-Path -LiteralPath $file -PathType Leaf) {
+        try {
+            $data = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($null -ne $data.autoStart) { $autoStart = [bool]$data.autoStart }
+            if ($null -ne $data.autoUpdate) { $autoUpdate = [bool]$data.autoUpdate }
+        } catch {
+            Write-Verbose 'Ignoring invalid runtime/settings.json.'
+        }
+    }
+    [pscustomobject]@{ autoStart = $autoStart; autoUpdate = $autoUpdate }
+}
+
+function Set-AutoUpdateSetting([bool]$Enabled) {
+    $dir = Join-Path $script:Root 'runtime'
+    $null = New-Item -ItemType Directory -Force -Path $dir
+    $current = Get-SwitcherSettings
+    $json = @{ autoStart = $current.autoStart; autoUpdate = $Enabled } | ConvertTo-Json -Compress
+    [IO.File]::WriteAllText((Join-Path $dir 'settings.json'), $json, [Text.UTF8Encoding]::new($false))
+}
+
 function Start-UpdateCheck([switch]$Force) {
     $checker = Join-Path $PSScriptRoot 'check-update.ps1'
     if (!(Test-Path -LiteralPath $checker -PathType Leaf)) { return }
@@ -105,6 +129,18 @@ $null = $menu.Items.Add('Проверить обновления', $null, { Invo
     Start-UpdateCheck -Force
     $ui.Result.Text = 'Проверка обновлений запущена в фоне.'
 } })
+$initialSettings = Get-SwitcherSettings
+$autoUpdateLabel = if ($initialSettings.autoUpdate) { 'Автообновление: вкл' } else { 'Автообновление: выкл' }
+$autoUpdateMenuItem = $menu.Items.Add($autoUpdateLabel, $null, {
+    param($sender, $eventArgs)
+    Invoke-WindowAction {
+        $next = -not (Get-SwitcherSettings).autoUpdate
+        Set-AutoUpdateSetting $next
+        $sender.Text = if ($next) { 'Автообновление: вкл' } else { 'Автообновление: выкл' }
+        $ui.Result.Text = if ($next) { 'Автообновление включено.' } else { 'Автообновление отключено.' }
+    }
+})
+$null = $autoUpdateMenuItem
 $null = $menu.Items.Add('-')
 $null = $menu.Items.Add('Закрыть Switcher', $null, {
     $script:Exiting = $true
@@ -135,7 +171,7 @@ try {
     $tray.Visible = $true
     $timer.Start()
     Invoke-WindowAction { Start-BridgeLauncher }
-    Invoke-WindowAction { Start-UpdateCheck }
+    if ((Get-SwitcherSettings).autoUpdate) { Invoke-WindowAction { Start-UpdateCheck } }
     $null = $app.Run()
 } finally {
     $timer.Stop()

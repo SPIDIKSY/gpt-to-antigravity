@@ -16,7 +16,20 @@ $logDir = Join-Path $runtimeDir 'logs'
 $lastCheckFile = Join-Path $runtimeDir 'last-update-check.txt'
 $versionFile = Join-Path $runtimeDir 'installed-version.txt'
 $commitFile = Join-Path $runtimeDir 'installed-commit.txt'
+$settingsFile = Join-Path $runtimeDir 'settings.json'
 $pkgFile = Join-Path $root 'package.json'
+
+$autoUpdateEnabled = $true
+if (Test-Path -LiteralPath $settingsFile -PathType Leaf) {
+  try {
+    $savedSettings = Get-Content -LiteralPath $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($null -ne $savedSettings.autoUpdate) { $autoUpdateEnabled = [bool]$savedSettings.autoUpdate }
+  } catch {
+    Write-Verbose 'Ignoring invalid runtime/settings.json.'
+  }
+}
+
+if (-not $autoUpdateEnabled -and -not $Force -and -not $CheckOnly) { return }
 
 if (-not $Force -and -not $CheckOnly -and (Test-Path -LiteralPath $lastCheckFile -PathType Leaf)) {
   try {
@@ -66,7 +79,7 @@ $local = if (Test-Path -LiteralPath $versionFile -PathType Leaf) {
 } else { '' }
 
 if ($CheckOnly) {
-  @{ channel = $mode; local = $local; remote = $remote; updateAvailable = ($local -ne $remote) } | ConvertTo-Json -Compress
+  @{ channel = $mode; local = $local; remote = $remote; updateAvailable = ($local -ne $remote); autoUpdate = $autoUpdateEnabled } | ConvertTo-Json -Compress
   return
 }
 
@@ -77,9 +90,9 @@ $logLine = "$([DateTime]::UtcNow.ToString('o')) Updating ($mode) $local -> $remo
 
 $boot = Join-Path $root 'bootstrap.ps1'
 if ($mode -eq 'release') {
-  & $boot -Repo $cfg.repo -Tag $remote -InstallDir $root -NoLaunch
+  & $boot -Install -Repo $cfg.repo -Tag $remote -InstallDir $root -NoLaunch
 } else {
-  & $boot -Repo $cfg.repo -Branch $cfg.branch -InstallDir $root -CommitSha $remote -NoLaunch
+  & $boot -Install -Repo $cfg.repo -Branch $cfg.branch -InstallDir $root -CommitSha $remote -NoLaunch
 }
 
 $switcherPattern = [regex]::Escape((Join-Path $root 'app\switcher.ps1'))

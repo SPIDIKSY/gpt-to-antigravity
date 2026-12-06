@@ -32,13 +32,15 @@
 irm https://raw.githubusercontent.com/SPIDIKSY/gpt-to-antigravity/main/bootstrap.ps1 | iex
 ```
 
-**What this does automatically:**
-1. Downloads the latest GitHub Release into `%LOCALAPPDATA%\GPT-to-Antigravity` (preserving `runtime/` and `app/profiles.json` on updates).
-2. Verifies Node.js and installs `@cc-go-proxy/ccgp` via `npm` if missing.
-3. Downloads Microsoft WebView2 runtime components into `runtime/webview2` if missing.
-4. Clears any leftover global `AGY_LLM_GATEWAY_*` user environment variables.
-5. Registers Windows Startup (`Startup\gpt-to-antigravity.vbs`) and a Start Menu shortcut (`GPT to Antigravity`).
-6. Starts local bridges (`127.0.0.1`) and places the Switcher icon in your Windows system tray.
+**Interactive Console Menu (PowerShell):**
+When run interactively, `bootstrap.ps1` opens a console menu where you can configure everything before or after installation:
+- `[1]` Install / reinstall
+- `[2]` Check & install update from GitHub Releases
+- `[3]` Toggle auto-update (`ON` / `OFF`, saved in `runtime/settings.json`)
+- `[4]` Toggle Windows autostart (`ON` / `OFF`)
+- `[5]` Uninstall autostart & shortcut (preserving `runtime/` and `app/profiles.json`)
+
+For non-interactive / scripted installs, set `$env:SWITCHER_NONINTERACTIVE = '1'` (or pass `-Install`, `-Update`, `-Uninstall`, `-NoLaunch`).
 
 ---
 
@@ -59,7 +61,7 @@ irm https://raw.githubusercontent.com/SPIDIKSY/gpt-to-antigravity/main/bootstrap
 
 - **Release-first updates:** On startup (throttled to once every 6 hours by `app/repo.json`), `app/check-update.ps1` compares `runtime/installed-version.txt` against the latest GitHub Release tag (`releases/latest`), falling back to `main` if no release exists.
 - **Zero data loss:** When a new release is published, `bootstrap.ps1` updates only application files, preserves `runtime/` (tokens, profiles, WebView2, logs) and `app/profiles.json`, and restarts only the tray utility—never closing your running IDE windows.
-- **Manual check:** Right-click the tray icon and choose **Проверить обновления** (Check for updates), or re-run the 1-line installer.
+- **Manual check & toggle:** Right-click the tray icon to check for updates (**Проверить обновления**) or toggle **Автообновление: вкл/выкл** anytime, or re-run the 1-line console manager.
 - **Git clones:** If `.git` is present in the folder, automatic archive updates are skipped so your local repository is never overwritten—use `git pull` instead.
 - **For maintainers:** Pushing any `v*` tag (for example `git tag v1.0.1; git push origin v1.0.1`) triggers [release.yml](.github/workflows/release.yml) to publish a new GitHub Release automatically.
 
