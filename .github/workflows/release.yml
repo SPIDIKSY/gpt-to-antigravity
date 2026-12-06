@@ -1,7 +1,9 @@
-name: Release
+name: CI & Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
 
@@ -9,12 +11,35 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Create GitHub Release
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check JS, JSON, and ASCII-safe bootstrap.ps1
+        run: |
+          node --check app/codex-quota.cjs
+          node --check app/desktop-ui/app.js
+          node --check app/bridges/agy-openai-bridge.cjs
+          node --check app/bridges/claude-gateway-bridge.cjs
+          node --check app/bridges/start.cjs
+          node -e "JSON.parse(require('fs').readFileSync('package.json','utf8')); JSON.parse(require('fs').readFileSync('app/repo.json','utf8'));"
+          node -e "const s = require('fs').readFileSync('bootstrap.ps1','utf8'); if (/[^\x00-\x7F]/.test(s)) { console.error('Non-ASCII char in bootstrap.ps1'); process.exit(1); }"
+
+  release:
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create GitHub Release if missing
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists, skipping."
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          fi
