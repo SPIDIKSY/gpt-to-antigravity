@@ -37,9 +37,21 @@ function Get-PreferredAntigravityProfile {
     $selected = $script:GeminiProfiles | Where-Object {
         $_.id -eq 'gemini-2' -or $_.userDataDir -match 'antigravity_ru_profile[\\/]?$'
     } | Select-Object -First 1
-    if (!$selected) { $selected = $script:GeminiProfiles | Select-Object -First 1 }
-    if (!$selected) { throw 'Папка данных Antigravity не настроена.' }
-    $selected
+    if ($selected) { return $selected }
+    $first = $script:GeminiProfiles | Select-Object -First 1
+    if (!$first) { throw 'Папка данных Antigravity не настроена.' }
+    $ruProfile = Join-Path $env:USERPROFILE '.gemini\antigravity_ru_profile'
+    $defaultDataDir = Join-Path $env:APPDATA 'Antigravity'
+    if ($first.userDataDir -ieq $defaultDataDir -and (Test-Path -LiteralPath (Join-Path $ruProfile 'User\globalStorage\state.vscdb') -PathType Leaf)) {
+        return [pscustomobject]@{
+            id = $first.id
+            name = $first.name
+            userDataDir = $ruProfile
+            executable = $first.executable
+            mode = $first.mode
+        }
+    }
+    $first
 }
 
 function Get-AntigravityCandidates {
