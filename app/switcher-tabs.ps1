@@ -32,7 +32,6 @@ function Initialize-SwitcherControls {
     })
     $ui.AgyMode.SelectedIndex = 0
     Set-Choices $ui.ClaudeAccount @('Claude Desktop — текущее подключение')
-    Update-GoogleProfiles
     Set-LoginControls $true
 
     $ui.RefreshStatus.Add_Click({ Invoke-WindowAction {
@@ -46,7 +45,7 @@ function Initialize-SwitcherControls {
             $account = [string]$ui.AgyAccount.SelectedItem
             if (!$account) { throw 'Добавь аккаунт ChatGPT во вкладке «Аккаунты».' }
         }
-        $install = Start-AntigravityProfile $script:GoogleProfiles[$ui.GoogleProfile.SelectedIndex] $account
+        $install = Start-AntigravityProfile (Get-PreferredAntigravityProfile) $account
         $mode = if ($account) { "GPT · $account" } else { 'Gemini' }
         $ui.Result.Text = "Antigravity $($install.Version) запущен · $mode"
     } })
@@ -65,7 +64,6 @@ function Initialize-SwitcherControls {
         $key = Set-DesktopConnection ([string]$ui.ClaudeAccount.SelectedItem)
         Show-DesktopSetup $key ([int]$script:Ports.claude)
     } })
-    $ui.AddGoogle.Add_Click({ Invoke-WindowAction { Add-GoogleProfile $ui.NewGoogleName.Text.Trim() } })
     $ui.RefreshAccounts.Add_Click({ Invoke-WindowAction { Update-AccountControls } })
     $ui.SignIn.Add_Click({ Invoke-WindowAction {
         $name = $ui.SavedAccounts.SelectedItem

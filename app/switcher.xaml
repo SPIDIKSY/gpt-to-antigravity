@@ -101,7 +101,6 @@
               <ComboBoxItem Content="Gemini"/>
               <ComboBoxItem Content="GPT"/>
             </ComboBox>
-            <ComboBox x:Name="GoogleProfile"/>
             <StackPanel x:Name="AgyAccountRow">
               <TextBlock Text="Аккаунт ChatGPT"/>
               <ComboBox x:Name="AgyAccount"/>
@@ -148,8 +147,6 @@
             <TextBox x:Name="NewAccountName" Width="310" HorizontalAlignment="Left" MaxLength="40" Padding="8,6" Margin="0,0,0,9"/>
             <WrapPanel>
               <Button x:Name="AddAccount" Content="Добавить ChatGPT" Style="{StaticResource Primary}"/>
-              <TextBox x:Name="NewGoogleName" MaxLength="40"/>
-              <Button x:Name="AddGoogle" Content="Добавить Google"/>
             </WrapPanel>
           </StackPanel>
         </ScrollViewer>

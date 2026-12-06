@@ -2,12 +2,11 @@
 $script:WebReady = $false
 $script:WebState = ''
 $script:ClearNewName = $false
-$script:ClearGoogleName = $false
 
 function Publish-WebState {
     if (!$script:WebReady) { return }
     $selects = @{}
-    foreach ($name in 'AgyAccount','ClaudeAccount','SavedAccounts','GoogleProfile') {
+    foreach ($name in 'AgyAccount','ClaudeAccount','SavedAccounts') {
         $selects[$name] = @{ items = @($ui[$name].Items | ForEach-Object { [string]$_ }); selected = $ui[$name].SelectedItem }
     }
     $state = @{
@@ -21,7 +20,6 @@ function Publish-WebState {
         canAdd = $ui.AddAccount.IsEnabled
         canCancel = $ui.CancelSignIn.IsEnabled
         clearName = $script:ClearNewName
-        clearGoogleName = $script:ClearGoogleName
         quota = $script:QuotaState
     } | ConvertTo-Json -Compress -Depth 6
     if ($state -ne $script:WebState) {
@@ -29,7 +27,6 @@ function Publish-WebState {
         $script:WebState = $state
     }
     $script:ClearNewName = $false
-    $script:ClearGoogleName = $false
 }
 
 function Receive-DesktopMessage($EventArgs) {
@@ -42,16 +39,12 @@ function Receive-DesktopMessage($EventArgs) {
     } elseif ($action -eq 'pickMode') {
         if (($message.mode -is [int] -or $message.mode -is [long]) -and $message.mode -in 0,1) { $ui.AgyMode.SelectedIndex = $message.mode }
     } elseif ($action -eq 'pickAccount') {
-        if ($message.name -in 'AgyAccount','ClaudeAccount','SavedAccounts','GoogleProfile' -and
+        if ($message.name -in 'AgyAccount','ClaudeAccount','SavedAccounts' -and
             $message.value -is [string] -and $ui[$message.name].Items.Contains($message.value)) {
             $ui[$message.name].SelectedItem = $message.value
             if ($message.name -eq 'AgyAccount') { Reset-GptQuota }
         }
-    } elseif ($action -in 'RefreshStatus','ApplyAgy','AgyModels','ApplyClaude','OpenDesktop','DesktopGuide','SignIn','RefreshAccounts','AddAccount','CancelSignIn','AddGoogle') {
-        if ($action -eq 'AddGoogle') {
-            if ($message.name -isnot [string] -or !$message.name.Trim() -or $message.name.Length -gt 40) { return }
-            $ui.NewGoogleName.Text = $message.name.Trim()
-        }
+    } elseif ($action -in 'RefreshStatus','ApplyAgy','AgyModels','ApplyClaude','OpenDesktop','DesktopGuide','SignIn','RefreshAccounts','AddAccount','CancelSignIn') {
         if ($action -eq 'AddAccount') {
             if ($message.name -isnot [string] -or $message.name -notmatch '\A[a-zA-Z0-9][a-zA-Z0-9-]{0,39}\z') { return }
             $ui.NewAccountName.Text = $message.name
@@ -59,7 +52,6 @@ function Receive-DesktopMessage($EventArgs) {
         $button = $ui[$action]
         if ($button.IsEnabled) { $button.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent)) }
         if ($action -eq 'AddAccount' -and !$ui.NewAccountName.Text) { $script:ClearNewName = $true }
-        if ($action -eq 'AddGoogle' -and !$ui.NewGoogleName.Text) { $script:ClearGoogleName = $true }
     }
     Publish-WebState
 }

@@ -52,7 +52,7 @@ For non-interactive / scripted installs, set `$env:SWITCHER_NONINTERACTIVE = '1'
 | **Antigravity GPT Mode** | Switch to any saved ChatGPT (`codex`) account in 1 click. Gateway variables are injected only into that launched Antigravity process. |
 | **Codex Quota Monitor** | Displays live primary and secondary rate-limit windows and reset times for the selected ChatGPT account. |
 | **Claude Desktop Gateway** | Select a `ccgp` connection, apply, and restart Claude Desktop, or view the local Gateway URL (`127.0.0.1:18769`) and bearer key. |
-| **Multi-Account Profiles** | Add multiple ChatGPT OAuth accounts via `ccgp` and create isolated Google profile directories for Antigravity. |
+| **ChatGPT (Codex) Accounts** | Add and manage ChatGPT OAuth connections via `ccgp`; uses your single standard Antigravity profile (no Google multi-accounting). |
 | **Release Auto-Updates** | Checks GitHub Releases in the background every 6 hours, updates cleanly while keeping `runtime/`, and restarts only the tray app. |
 
 ---

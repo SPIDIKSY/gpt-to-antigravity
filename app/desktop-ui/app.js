@@ -5,13 +5,11 @@ const selectIds = {
   AgyAccount: 'agy-account',
   ClaudeAccount: 'claude-account',
   SavedAccounts: 'saved-accounts',
-  GoogleProfile: 'google-profile',
 };
 const status = document.getElementById('result');
 const modes = [...document.querySelectorAll('[data-mode]')];
 const navigation = [...document.querySelectorAll('[data-page]')];
 const accountName = document.getElementById('account-name');
-const googleName = document.getElementById('google-name');
 
 function send(message) {
   if (channel) channel.postMessage(message);
@@ -117,7 +115,6 @@ function render(state) {
   document.querySelector('[data-action="AddAccount"]').disabled = !state.canAdd;
   document.querySelector('[data-action="CancelSignIn"]').hidden = !state.canCancel;
   if (state.clearName) accountName.value = '';
-  if (state.clearGoogleName) googleName.value = '';
   renderQuota(state.quota);
 }
 
@@ -137,10 +134,6 @@ for (const button of document.querySelectorAll('[data-action]:not([type="submit"
 document.getElementById('account-form').addEventListener('submit', (event) => {
   event.preventDefault();
   send({ action: 'AddAccount', name: accountName.value.trim() });
-});
-document.getElementById('google-form').addEventListener('submit', (event) => {
-  event.preventDefault();
-  send({ action: 'AddGoogle', name: googleName.value.trim() });
 });
 channel?.addEventListener('message', (event) => render(event.data));
 send({ action: 'ready' });

@@ -404,6 +404,10 @@ function Invoke-InstallPackage($State, $Msg, [bool]$SkipLaunch, $PreResolved = $
     if (Test-Path -LiteralPath $legacyWeb -PathType Container) {
       Remove-Item -LiteralPath $legacyWeb -Recurse -Force -ErrorAction SilentlyContinue
     }
+    $legacyGoogle = Join-Path $InstallDir 'app\switcher-google.ps1'
+    if (Test-Path -LiteralPath $legacyGoogle -PathType Leaf) {
+      Remove-Item -LiteralPath $legacyGoogle -Force -ErrorAction SilentlyContinue
+    }
 
     Get-ChildItem -LiteralPath $sourceRoot -Force | ForEach-Object {
       if ($_.Name -eq 'runtime') { return }

@@ -15,7 +15,6 @@ $script:AgyBridgePort = $script:Ports.antigravity
 . (Join-Path $PSScriptRoot 'switcher-webview.ps1')
 . (Join-Path $PSScriptRoot 'switcher-quota.ps1')
 . (Join-Path $PSScriptRoot 'switcher-desktop.ps1')
-. (Join-Path $PSScriptRoot 'switcher-google.ps1')
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
 
@@ -75,7 +74,7 @@ $window = [Windows.Markup.XamlReader]::Parse($xaml)
 $ui = @{}
 $controls = 'Pages','BridgeStatus','Result','RefreshStatus','AgyMode','AgyAccountRow','AgyAccount',
     'ApplyAgy','AgyModels','ClaudeAccount','ApplyClaude','OpenDesktop','DesktopGuide','SavedAccounts',
-    'SignIn','RefreshAccounts','NewAccountName','AddAccount','CancelSignIn','GoogleProfile','NewGoogleName','AddGoogle'
+    'SignIn','RefreshAccounts','NewAccountName','AddAccount','CancelSignIn'
 foreach ($name in $controls) {
     $element = $window.FindName($name)
     if (!$element) { throw "Элемент окна не найден: $name" }
