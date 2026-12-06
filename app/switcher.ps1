@@ -1,0 +1,151 @@
+﻿param([switch]$Check)
+
+$ErrorActionPreference = 'Stop'
+$script:Root = Split-Path -Parent $PSScriptRoot
+$script:BridgeProcess = $null
+$script:Login = $null
+$script:Accounts = @()
+$script:AccountsLoaded = $false
+$script:Exiting = $false
+$script:Ports = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'switcher-ports.json') -Raw | ConvertFrom-Json
+$script:AgyBridgePort = $script:Ports.antigravity
+. (Join-Path $PSScriptRoot 'switcher-actions.ps1')
+. (Join-Path $PSScriptRoot 'switcher-accounts.ps1')
+. (Join-Path $PSScriptRoot 'switcher-tabs.ps1')
+. (Join-Path $PSScriptRoot 'switcher-webview.ps1')
+. (Join-Path $PSScriptRoot 'switcher-quota.ps1')
+. (Join-Path $PSScriptRoot 'switcher-desktop.ps1')
+. (Join-Path $PSScriptRoot 'switcher-google.ps1')
+
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
+
+function Invoke-WindowAction([scriptblock]$Action) {
+    try { & $Action } catch { $ui.Result.Text = $_.Exception.Message }
+}
+
+function Update-Status {
+    $ui.BridgeStatus.Text = Get-SwitcherStatus
+}
+
+function Start-UpdateCheck([switch]$Force) {
+    $checker = Join-Path $PSScriptRoot 'check-update.ps1'
+    if (!(Test-Path -LiteralPath $checker -PathType Leaf)) { return }
+    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $checker + '"'))
+    if ($Force) { $argList += '-Force' }
+    Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList $argList | Out-Null
+}
+
+function Show-Switcher {
+    $window.Show()
+    $window.WindowState = 'Normal'
+    $window.Activate() | Out-Null
+    Update-Status
+    if (!$script:AccountsLoaded) { Update-AccountControls }
+    Publish-WebState
+}
+
+$profiles = Get-SwitcherProfiles
+$script:GeminiProfiles = @($profiles.gemini | Where-Object { $_ -and $_.name })
+$xaml = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'switcher.xaml') -Raw -Encoding UTF8
+$window = [Windows.Markup.XamlReader]::Parse($xaml)
+$ui = @{}
+$controls = 'Pages','BridgeStatus','Result','RefreshStatus','AgyMode','AgyAccountRow','AgyAccount',
+    'ApplyAgy','AgyModels','ClaudeAccount','ApplyClaude','OpenDesktop','DesktopGuide','SavedAccounts',
+    'SignIn','RefreshAccounts','NewAccountName','AddAccount','CancelSignIn','GoogleProfile','NewGoogleName','AddGoogle'
+foreach ($name in $controls) {
+    $element = $window.FindName($name)
+    if (!$element) { throw "Элемент окна не найден: $name" }
+    $ui[$name] = $element
+}
+Initialize-SwitcherControls
+$window.Add_Closing({
+    param($sender, $eventArgs)
+    if (!$script:Exiting) {
+        $eventArgs.Cancel = $true
+        $sender.Hide()
+    }
+})
+
+if ($Check) {
+    $pref = Get-PreferredAntigravityProfile
+    $firstPath = Get-AntigravityDataDirectory $pref
+    if ($ui.Pages.Items.Count -ne 3 -or $ui.AgyMode.Items.Count -ne 2 -or !$firstPath) {
+        throw 'Проверка вкладок и профиля не прошла.'
+    }
+    $script:Exiting = $true
+    $window.Close()
+    "WPF tabs: $($ui.Pages.Items.Count); Antigravity modes: $($ui.AgyMode.Items.Count); profile: $($pref.id)"
+    return
+}
+
+$instanceName = 'Local\GPTGeminiSwitcher'
+$created = $false
+$activation = New-Object Threading.EventWaitHandle($false, 'AutoReset', "$instanceName.Open")
+$instance = New-Object Threading.Mutex($true, $instanceName, [ref]$created)
+if (!$created) {
+    $null = $activation.Set()
+    $instance.Dispose()
+    $activation.Dispose()
+    $script:Exiting = $true
+    $window.Close()
+    return
+}
+
+Invoke-WindowAction { $null = Clear-GlobalAntigravityGatewayEnv }
+$app = New-Object Windows.Application
+$app.ShutdownMode = 'OnExplicitShutdown'
+Invoke-WindowAction { Initialize-WebSurface }
+$menu = New-Object Windows.Forms.ContextMenuStrip
+$menu.ShowImageMargin = $false
+$menu.ShowCheckMargin = $false
+$menu.Font = [Drawing.Font]::new('Segoe UI', 10)
+$null = $menu.Items.Add('Открыть Switcher', $null, { Show-Switcher })
+$null = $menu.Items.Add('Запустить или проверить мосты', $null, { Invoke-WindowAction { Start-BridgeLauncher } })
+$null = $menu.Items.Add('Проверить обновления', $null, { Invoke-WindowAction {
+    Start-UpdateCheck -Force
+    $ui.Result.Text = 'Проверка обновлений запущена в фоне.'
+} })
+$null = $menu.Items.Add('-')
+$null = $menu.Items.Add('Закрыть Switcher', $null, {
+    $script:Exiting = $true
+    $app.Shutdown()
+})
+$tray = New-Object Windows.Forms.NotifyIcon
+$trayIcon = [Drawing.Icon]::new((Join-Path $PSScriptRoot 'switcher.ico'))
+$tray.Icon = $trayIcon
+$tray.Text = 'GPT to Antigravity'
+$tray.ContextMenuStrip = $menu
+$tray.Add_DoubleClick({ Show-Switcher })
+
+$timer = New-Object Windows.Threading.DispatcherTimer
+$timer.Interval = [TimeSpan]::FromMilliseconds(250)
+$timer.Add_Tick({
+    if ($activation.WaitOne(0)) { Show-Switcher }
+    Invoke-WindowAction { Update-AccountLogin; Update-GptQuota }
+    Publish-WebState
+    if ($script:BridgeProcess -and $script:BridgeProcess.HasExited) {
+        $exitCode = $script:BridgeProcess.ExitCode
+        $script:BridgeProcess.Dispose()
+        $script:BridgeProcess = $null
+        if ($exitCode -ne 0) { $ui.Result.Text = 'Мосты не запустились. Подробности в runtime/logs/startup.log.' }
+        if ($window.IsVisible) { Update-Status }
+    }
+})
+try {
+    $tray.Visible = $true
+    $timer.Start()
+    Invoke-WindowAction { Start-BridgeLauncher }
+    Invoke-WindowAction { Start-UpdateCheck }
+    $null = $app.Run()
+} finally {
+    $timer.Stop()
+    $tray.Dispose()
+    $trayIcon.Dispose()
+    $menu.Dispose()
+    if ($script:WebView) { $script:WebView.Dispose() }
+    if ($script:BridgeProcess) { $script:BridgeProcess.Dispose() }
+    Close-AccountLogin
+    $instance.ReleaseMutex()
+    $instance.Dispose()
+    $activation.Dispose()
+}

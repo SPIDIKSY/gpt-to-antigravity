@@ -1,0 +1,19 @@
+{
+  "gemini": [
+    {
+      "id": "gemini-1",
+      "name": "Gemini 1",
+      "userDataDir": "%APPDATA%\\Antigravity",
+      "executable": "%LOCALAPPDATA%\\Programs\\antigravity\\Antigravity.exe",
+      "mode": "normal"
+    }
+  ],
+  "gpt": [
+    {
+      "id": "gpt-1",
+      "name": "GPT 1",
+      "credentialFile": "%ROOT%\\runtime\\creds\\oauth-codex.ktav",
+      "authFile": "%ROOT%\\runtime\\auth.json"
+    }
+  ]
+}

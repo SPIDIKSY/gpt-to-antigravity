@@ -1,0 +1,13 @@
+# User accounts and OAuth tokens
+runtime/
+app/profiles.json
+
+# Logs and temporary files
+*.log
+*.log.*
+*.tmp
+
+# Dependencies and build artifacts
+node_modules/
+dist/
+build/

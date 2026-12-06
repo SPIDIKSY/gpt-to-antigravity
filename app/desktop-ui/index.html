@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; form-action 'none'; base-uri 'none'; frame-src 'none'">
+  <title>GPT to Antigravity</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="mark" aria-hidden="true">S</span><strong>Switcher</strong></div>
+    <nav aria-label="Разделы">
+      <button class="nav-button" data-page="antigravity" aria-current="page"><span class="nav-icon" aria-hidden="true">↗</span>Antigravity</button>
+      <button class="nav-button" data-page="claude"><span class="nav-icon" aria-hidden="true">⌘</span>Claude</button>
+      <button class="nav-button" data-page="accounts"><span class="nav-icon" aria-hidden="true">◎</span>Аккаунты</button>
+    </nav>
+    <section class="services" aria-label="Состояние мостов">
+      <h2>Локальные мосты</h2>
+      <ul id="services"><li>Проверка…</li></ul>
+      <button class="text-button" data-action="RefreshStatus">Обновить</button>
+    </section>
+  </aside>
+  <main>
+    <section id="antigravity" class="page" aria-labelledby="agy-title">
+      <header class="page-heading"><h1 id="agy-title">Antigravity</h1><p>Русский интерфейс сохраняется при смене аккаунта и режима.</p></header>
+      <div class="panel">
+        <label for="google-profile">Аккаунт Antigravity</label>
+        <select id="google-profile"></select>
+        <h2>Режим работы</h2>
+        <div class="modes" role="group" aria-label="Режим работы Antigravity">
+          <button class="mode active" data-mode="0" aria-pressed="true"><span class="mode-icon gemini" aria-hidden="true">✦</span><strong>Gemini</strong><small>Аккаунт Google</small></button>
+          <button class="mode" data-mode="1" aria-pressed="false"><span class="mode-icon gpt" aria-hidden="true">✳</span><strong>GPT</strong><small>Аккаунт ChatGPT</small></button>
+        </div>
+        <label id="agy-account-row" hidden>Аккаунт ChatGPT<select id="agy-account"></select></label>
+        <div class="actions">
+          <button class="primary" data-action="ApplyAgy">Перезапустить Antigravity <span aria-hidden="true">↗</span></button>
+          <button class="secondary" data-action="AgyModels">Модели GPT</button>
+        </div>
+      </div>
+      <section id="quota" class="panel quota" hidden aria-labelledby="quota-title">
+        <h2 id="quota-title">Лимиты GPT</h2><p id="quota-message">Загрузка…</p><div id="quota-windows"></div>
+      </section>
+    </section>
+    <section id="claude" class="page" hidden aria-labelledby="claude-title">
+      <header class="page-heading"><h1 id="claude-title">Claude Desktop</h1><p>Выбери подключение и перезапусти приложение.</p></header>
+      <div class="panel">
+        <label for="claude-account">Подключение Desktop</label>
+        <select id="claude-account"></select>
+        <div class="actions">
+          <button class="primary" data-action="ApplyClaude">Применить и перезапустить</button>
+          <button class="secondary" data-action="OpenDesktop">Просто открыть</button>
+          <button class="text-button" data-action="DesktopGuide">Настройка моста</button>
+        </div>
+      </div>
+    </section>
+    <section id="accounts" class="page" hidden aria-labelledby="accounts-title">
+      <header class="page-heading"><h1 id="accounts-title">Аккаунты</h1><p>Управляй подключениями ChatGPT и аккаунтами Google для Antigravity.</p></header>
+      <div class="panel">
+        <label for="saved-accounts">Аккаунты ChatGPT</label>
+        <select id="saved-accounts"></select>
+        <div class="actions">
+          <button class="secondary" data-action="SignIn">Войти заново</button>
+          <button class="text-button" data-action="RefreshAccounts">Обновить список</button>
+          <button class="secondary" data-action="CancelSignIn" hidden>Отменить вход</button>
+        </div>
+      </div>
+      <form class="panel add-panel" id="account-form">
+        <label for="account-name">Новое подключение</label>
+        <div class="inline"><input id="account-name" placeholder="Например, work" maxlength="40" pattern="[a-zA-Z0-9][a-zA-Z0-9-]{0,39}" required>
+          <button class="primary" type="submit" data-action="AddAccount">Добавить ChatGPT</button></div>
+        <p>Подтверждение входа откроется в браузере.</p>
+      </form>
+      <form class="panel add-panel" id="google-form">
+        <label for="google-name">Новый аккаунт Google для Antigravity</label>
+        <div class="inline"><input id="google-name" placeholder="Например, Личный" maxlength="40" required>
+          <button class="primary" type="submit" data-action="AddGoogle">Добавить Google</button></div>
+        <p>Первый раз войди в Google в окне Antigravity. Для аккаунта будет отдельная папка данных.</p>
+      </form>
+    </section>
+    <output id="result" aria-live="polite"></output>
+  </main>
+</body>
+</html>
