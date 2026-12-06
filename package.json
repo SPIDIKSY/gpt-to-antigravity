@@ -1,0 +1,26 @@
+{
+  "name": "gpt-to-antigravity",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Windows tray utility to use your ChatGPT (Codex) subscription in Google Antigravity and Claude Desktop while keeping native Gemini as default.",
+  "license": "MIT",
+  "author": "SPIDIKSY",
+  "homepage": "https://github.com/SPIDIKSY/gpt-to-antigravity#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SPIDIKSY/gpt-to-antigravity.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SPIDIKSY/gpt-to-antigravity/issues"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "install:app": "powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1",
+    "uninstall:app": "powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1 -Uninstall",
+    "start": "powershell -NoProfile -ExecutionPolicy Bypass -File ./start.ps1",
+    "check": "powershell -NoProfile -STA -ExecutionPolicy Bypass -File ./app/switcher.ps1 -Check",
+    "check-update": "powershell -NoProfile -ExecutionPolicy Bypass -File ./app/check-update.ps1 -CheckOnly"
+  }
+}

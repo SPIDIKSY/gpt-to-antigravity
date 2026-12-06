@@ -1,5 +1,6 @@
 {
   "repo": "SPIDIKSY/gpt-to-antigravity",
   "branch": "main",
+  "updateChannel": "release",
   "checkIntervalHours": 6
 }

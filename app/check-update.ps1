@@ -14,7 +14,9 @@ if ((Test-Path -LiteralPath (Join-Path $root '.git')) -and -not $CheckOnly) {
 $runtimeDir = Join-Path $root 'runtime'
 $logDir = Join-Path $runtimeDir 'logs'
 $lastCheckFile = Join-Path $runtimeDir 'last-update-check.txt'
+$versionFile = Join-Path $runtimeDir 'installed-version.txt'
 $commitFile = Join-Path $runtimeDir 'installed-commit.txt'
+$pkgFile = Join-Path $root 'package.json'
 
 if (-not $Force -and -not $CheckOnly -and (Test-Path -LiteralPath $lastCheckFile -PathType Leaf)) {
   try {
@@ -26,30 +28,59 @@ if (-not $Force -and -not $CheckOnly -and (Test-Path -LiteralPath $lastCheckFile
 }
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$remoteSha = (Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$($cfg.repo)/commits/$($cfg.branch)" `
-  -Headers @{ Accept = 'application/vnd.github.sha'; 'User-Agent' = 'gpt-to-antigravity' } -TimeoutSec 8).Trim()
-if ($remoteSha -notmatch '\A[0-9a-f]{40}\z') {
-  throw 'Unexpected commit SHA from GitHub.'
+$mode = ''
+$remote = ''
+
+if ($cfg.updateChannel -eq 'release') {
+  try {
+    $release = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$($cfg.repo)/releases/latest" `
+      -Headers @{ 'User-Agent' = 'gpt-to-antigravity' } -TimeoutSec 8
+    if ($release.tag_name -and $release.tag_name -match '\A[A-Za-z0-9._-]+\z') {
+      $mode = 'release'
+      $remote = [string]$release.tag_name
+    }
+  } catch {
+    Write-Verbose 'Release lookup failed; falling back to branch check.'
+  }
+}
+
+if (-not $remote) {
+  $sha = (Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$($cfg.repo)/commits/$($cfg.branch)" `
+    -Headers @{ Accept = 'application/vnd.github.sha'; 'User-Agent' = 'gpt-to-antigravity' } -TimeoutSec 8).Trim()
+  if ($sha -notmatch '\A[0-9a-f]{40}\z') {
+    throw 'Unexpected commit SHA from GitHub.'
+  }
+  $mode = 'branch'
+  $remote = $sha
 }
 
 $null = New-Item -ItemType Directory -Force -Path $logDir
 [IO.File]::WriteAllText($lastCheckFile, [DateTime]::UtcNow.ToString('o'), [Text.UTF8Encoding]::new($false))
 
-$localSha = if (Test-Path -LiteralPath $commitFile -PathType Leaf) {
+$local = if (Test-Path -LiteralPath $versionFile -PathType Leaf) {
+  (Get-Content -LiteralPath $versionFile -Raw -Encoding UTF8).Trim()
+} elseif (Test-Path -LiteralPath $commitFile -PathType Leaf) {
   (Get-Content -LiteralPath $commitFile -Raw -Encoding UTF8).Trim()
+} elseif ($mode -eq 'release' -and (Test-Path -LiteralPath $pkgFile -PathType Leaf)) {
+  'v' + (Get-Content -LiteralPath $pkgFile -Raw -Encoding UTF8 | ConvertFrom-Json).version
 } else { '' }
 
 if ($CheckOnly) {
-  @{ local = $localSha; remote = $remoteSha; updateAvailable = ($localSha -ne $remoteSha) } | ConvertTo-Json -Compress
+  @{ channel = $mode; local = $local; remote = $remote; updateAvailable = ($local -ne $remote) } | ConvertTo-Json -Compress
   return
 }
 
-if ($localSha -eq $remoteSha) { return }
+if ($local -eq $remote) { return }
 
-$logLine = "$([DateTime]::UtcNow.ToString('o')) Updating $localSha -> $remoteSha`r`n"
+$logLine = "$([DateTime]::UtcNow.ToString('o')) Updating ($mode) $local -> $remote`r`n"
 [IO.File]::AppendAllText((Join-Path $logDir 'updater.log'), $logLine, [Text.UTF8Encoding]::new($false))
 
-& (Join-Path $root 'bootstrap.ps1') -Repo $cfg.repo -Branch $cfg.branch -InstallDir $root -CommitSha $remoteSha -NoLaunch
+$boot = Join-Path $root 'bootstrap.ps1'
+if ($mode -eq 'release') {
+  & $boot -Repo $cfg.repo -Tag $remote -InstallDir $root -NoLaunch
+} else {
+  & $boot -Repo $cfg.repo -Branch $cfg.branch -InstallDir $root -CommitSha $remote -NoLaunch
+}
 
 $switcherPattern = [regex]::Escape((Join-Path $root 'app\switcher.ps1'))
 $running = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object {

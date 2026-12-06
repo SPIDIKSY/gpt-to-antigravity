@@ -1,10 +1,30 @@
-[English](README.md) | **Русский**
+<div align="center">
+
+<img src="assets/banner.svg" alt="GPT to Antigravity — Переключатель для Windows" width="100%">
+
+<br><br>
 
 # GPT to Antigravity
 
-Лёгкая утилита для трея Windows, которая позволяет использовать подписку ChatGPT (Codex) в **Antigravity** и **Claude Desktop**, оставляя обычный **Antigravity (Gemini)** режимом по умолчанию для всех стандартных ярлыков.
+**Запуск подписки ChatGPT (Codex) в Google Antigravity и Claude Desktop — одной командой.**
 
-При запуске Antigravity с обычного ярлыка всегда открывается стандартная версия без подмены модели. Режим GPT передаётся через переменные конкретного запускаемого процесса только для окна, открытого из Switcher, а глобальные пользовательские переменные `AGY_LLM_GATEWAY_*` автоматически очищаются при установке, старте утилиты и запуске профиля.
+*Обычный Antigravity (Gemini) всегда остаётся системой по умолчанию. Режим GPT передаётся только конкретному окну из Switcher без загрязнения глобальных переменных Windows.*
+
+[English](README.md) · **Русский**
+
+<br>
+
+[![Release](https://img.shields.io/github/v/release/SPIDIKSY/gpt-to-antigravity?style=for-the-badge&color=6366f1)](https://github.com/SPIDIKSY/gpt-to-antigravity/releases/latest)
+[![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/SPIDIKSY/gpt-to-antigravity)
+[![Clients](https://img.shields.io/badge/Antigravity%20%26%20Claude-Desktop-10b981?style=for-the-badge)](https://github.com/SPIDIKSY/gpt-to-antigravity)
+[![License](https://img.shields.io/badge/MIT-License-f59e0b?style=for-the-badge)](LICENSE)
+
+[![Telegram](https://img.shields.io/badge/Telegram-Support%20%26%20Bugs-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/spididyanty)
+[![Donate](https://img.shields.io/badge/Support-Donate-8b5cf6?style=for-the-badge&logo=heart&logoColor=white)](#support)
+
+</div>
+
+---
 
 ## Установка одной командой (PowerShell)
 
@@ -12,53 +32,112 @@
 irm https://raw.githubusercontent.com/SPIDIKSY/gpt-to-antigravity/main/bootstrap.ps1 | iex
 ```
 
-Что делает команда:
-1. Скачивает актуальную ветку `main` в `%LOCALAPPDATA%\GPT-to-Antigravity` (при обновлении сохраняет `runtime/` и `app/profiles.json`).
-2. Проверяет наличие Node.js и при отсутствии автоматически ставит `@cc-go-proxy/ccgp` через `npm`.
-3. Скачивает компоненты Microsoft WebView2 в `runtime/webview2`, если их ещё нет.
-4. Очищает глобальные пользовательские переменные `AGY_LLM_GATEWAY_*`.
-5. Добавляет автозапуск (`Startup\gpt-to-antigravity.vbs`) и ярлык в меню «Пуск» (`GPT to Antigravity`).
-6. Запускает локальные мосты и сворачивает значок Switcher в трей Windows.
+**Что сделает установщик автоматически:**
+1. Скачает последний релиз с GitHub в `%LOCALAPPDATA%\GPT-to-Antigravity` (при обновлении сохранит `runtime/` и `app/profiles.json`).
+2. Проверит Node.js и при отсутствии сам установит `@cc-go-proxy/ccgp` через `npm`.
+3. Скачает компоненты Microsoft WebView2 в `runtime/webview2`, если их ещё нет.
+4. Очистит старые глобальные переменные пользователя `AGY_LLM_GATEWAY_*`.
+5. Добавит автозапуск (`Startup\gpt-to-antigravity.vbs`) и ярлык в меню «Пуск» (`GPT to Antigravity`).
+6. Запустит локальные мосты (`127.0.0.1`) и свернёт значок Switcher в трей Windows.
 
-## Требования
+---
 
-- Windows 10 или Windows 11
-- [Node.js LTS](https://nodejs.org/) (`winget install OpenJS.NodeJS.LTS`)
-- Отдельно установленные Antigravity и/или Claude Desktop
+## Возможности
 
-## Установка из локальной папки
+| Раздел | Описание |
+| :--- | :--- |
+| **Базовый Gemini по умолчанию** | Запуск Antigravity с обычных ярлыков всегда открывает стандартный Gemini. Глобальные `AGY_LLM_GATEWAY_*` очищаются при установке, старте и запуске профиля. |
+| **Режим GPT в Antigravity** | Переключение на любой сохранённый аккаунт ChatGPT (`codex`) в 1 клик. Переменные моста передаются только запускаемому окну. |
+| **Лимиты Codex** | Показывает текущие окна лимитов и время их сброса для выбранного аккаунта ChatGPT. |
+| **Мост Claude Desktop** | Выбор подключения `ccgp`, перезапуск Claude Desktop и готовая инструкция по локальному Gateway (`127.0.0.1:18769` + bearer-ключ). |
+| **Мультиаккаунтность** | Добавление нескольких аккаунтов ChatGPT через `ccgp` и создание изолированных папок профилей Google для Antigravity. |
+| **Автообновление по релизам** | Проверяет GitHub Releases в фоне каждые 6 часов, обновляет код без потери `runtime/` и перезапускает только трей. |
 
-```powershell
-git clone https://github.com/SPIDIKSY/gpt-to-antigravity.git
-cd gpt-to-antigravity
-.\install.ps1
-```
+---
 
-Файл `app/profiles.json` создаётся из `profiles.example.json` только при его отсутствии — его можно редактировать под локальные пути установок и профилей Antigravity.
+## Как работают релизы и автообновление
 
-## Как устроена работа
+- **Обновление через релизы:** при запуске (не чаще 1 раза в 6 часов, настраивается в `app/repo.json`) скрипт `app/check-update.ps1` сверяет `runtime/installed-version.txt` с последним тегом GitHub Release (`releases/latest`), а если релизов ещё нет — с веткой `main`.
+- **Без потери данных:** при выходе новой версии `bootstrap.ps1` обновляет только файлы программы, сохраняя `runtime/` (токены, профили, WebView2, логи) и `app/profiles.json`, после чего перезапускает только утилиту в трее — открытые окна IDE не закрываются.
+- **Ручная проверка:** нажмите правой кнопкой по значку в трее → **Проверить обновления** или повторно выполните команду установки одной строкой.
+- **В Git-клонах:** если в папке есть `.git`, автообновление архивом отключается — обновляйте репозиторий через `git pull`.
+- **Для автора репозитория:** достаточно запушить тег вида `v*` (например, `git tag v1.0.1; git push origin v1.0.1`) — GitHub Actions ([release.yml](.github/workflows/release.yml)) сам соберёт и опубликует новый релиз.
 
-- **Вкладка Antigravity:** выбор профиля Google, переключение между **Gemini** (обычный аккаунт Google) и **GPT** (подписка ChatGPT/Codex через локальный мост `127.0.0.1:18768`), просмотр лимитов Codex и списка доступных моделей.
-- **Вкладка Claude:** выбор подключения `ccgp`, перезапуск Claude Desktop и подсказка по настройке локального Gateway (`127.0.0.1:18769` и bearer-ключ).
-- **Вкладка Аккаунты:** добавление и повторный вход в аккаунты ChatGPT (`codex`) через `ccgp`, а также создание отдельных папок данных для профилей Google.
-- **Поведение в трее:** крестик (`X`) прячет окно в трей; по правой кнопке на значке можно открыть окно, проверить мосты, запустить проверку обновлений или полностью закрыть утилиту.
-
-## Автообновление и ручное обновление
-
-- **Фоновая проверка:** при запуске (не чаще одного раза в 6 часов, задаётся в `app/repo.json`) скрипт `app/check-update.ps1` сверяет `runtime/installed-commit.txt` с последним коммитом `SPIDIKSY/gpt-to-antigravity` (`main`). Если вышла новая версия, скачивает обновление через `bootstrap.ps1` (сохраняя `runtime/` и `app/profiles.json`) и перезапускает только утилиту в трее.
-- **Ручная проверка:** нажмите правой кнопкой по значку в трее и выберите **Проверить обновления** или повторно выполните команду установки одной строкой.
-- **Git-клоны:** если в папке есть `.git`, автообновление архивом отключается — обновляйте репозиторий через `git pull`.
+---
 
 ## Удаление автозапуска
 
-Удалить запись автозагрузки и ярлык в меню «Пуск», сохранив `runtime/` и `app/profiles.json`:
+Удалить автозапуск и ярлык из меню «Пуск», сохранив `runtime/` и `app/profiles.json`:
 
 ```powershell
 .\install.ps1 -Uninstall
 ```
 
-## Безопасность и локальные данные
+---
 
-- Локальные мосты (`ccgp` на `60093`, мост Claude на `18769`, мост Antigravity на `18768`) слушают только `127.0.0.1`.
-- OAuth-токены и ключи хранятся локально в `%APPDATA%\cc-go-proxy\creds` и `runtime/`.
-- Папка `runtime/` и файл `app/profiles.json` исключены в `.gitignore` — не публикуйте токены и журналы в Git.
+<details>
+<summary><b>Требования, установка из Git и команды package.json</b></summary>
+<br>
+
+**Требования:**
+- Windows 10 или Windows 11
+- [Node.js LTS](https://nodejs.org/) (`winget install OpenJS.NodeJS.LTS`)
+- Отдельно установленные Antigravity и/или Claude Desktop
+
+**Ручная установка из Git:**
+```powershell
+git clone https://github.com/SPIDIKSY/gpt-to-antigravity.git
+cd gpt-to-antigravity
+npm run install:app
+```
+
+Команды в `package.json`:
+- `npm run install:app` — установка зависимостей, WebView2, автозапуска и старт Switcher
+- `npm run uninstall:app` — удаление автозапуска и ярлыка
+- `npm start` — запуск утилиты в трее
+- `npm run check` — проверка вкладок, режимов и профиля
+- `npm run check-update` — проверка наличия нового релиза на GitHub
+
+Файл `app/profiles.json` создаётся из `profiles.example.json` только при отсутствии и исключён из Git.
+
+</details>
+
+<details>
+<summary><b>Архитектура, порты и безопасность</b></summary>
+<br>
+
+- `ccgp` работает на `127.0.0.1:60093`
+- Мост Antigravity (`app/bridges/agy-openai-bridge.cjs`) работает на `127.0.0.1:18768`
+- Мост Claude Desktop (`app/bridges/claude-gateway-bridge.cjs`) работает на `127.0.0.1:18769`
+- Все мосты слушают только `127.0.0.1`. OAuth-токены и ключи хранятся локально в `%APPDATA%\cc-go-proxy\creds` и `runtime/`.
+
+</details>
+
+<details>
+<summary><b>Частые вопросы (FAQ)</b></summary>
+<br>
+
+- **Почему раньше обычный ярлык Antigravity запускался с GPT?** Старые версии записывали `AGY_LLM_GATEWAY_URL` в глобальные переменные пользователя Windows. Теперь приложение автоматически очищает их, чтобы с ярлыка всегда открывался обычный Gemini.
+- **Пропадут ли аккаунты или `profiles.json` при обновлении?** Нет — папка `runtime/` и существующий `app/profiles.json` не перезаписываются.
+- **Закрытие окна (`X`) отключает мосты?** Нет, окно прячется в трей. Для полного выхода выберите **Закрыть Switcher** в меню значка.
+
+</details>
+
+---
+
+<a id="support"></a>
+## Поддержать проект
+
+<div align="center">
+
+[![Tribute Telegram](https://img.shields.io/badge/Tribute-Telegram-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/tribute/app?startapp=dVri)
+[![Tribute Browser](https://img.shields.io/badge/Tribute-Browser-10b981?style=for-the-badge&logo=heart&logoColor=white)](https://web.tribute.tg/d/Vri)
+[![daLink](https://img.shields.io/badge/daLink-Support-8b5cf6?style=for-the-badge&logo=heart&logoColor=white)](https://dalink.to/spidiksy)
+
+<br>
+
+<a href="https://dalink.to/spidiksy">
+  <img src="assets/donate-qr.png" alt="Support on daLink QR Code" width="220">
+</a>
+
+</div>

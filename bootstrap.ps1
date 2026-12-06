@@ -1,6 +1,7 @@
 param(
   [string]$Repo = $(if ($env:SWITCHER_REPO) { $env:SWITCHER_REPO } else { 'SPIDIKSY/gpt-to-antigravity' }),
   [string]$Branch = $(if ($env:SWITCHER_BRANCH) { $env:SWITCHER_BRANCH } else { 'main' }),
+  [string]$Tag = $(if ($env:SWITCHER_TAG) { $env:SWITCHER_TAG } else { '' }),
   [string]$InstallDir = $(if ($env:SWITCHER_DIR) { $env:SWITCHER_DIR } else { Join-Path $env:LOCALAPPDATA 'GPT-to-Antigravity' }),
   [string]$ArchivePath,
   [string]$CommitSha,
@@ -15,6 +16,7 @@ $skipLaunch = $NoLaunch -or ($env:SWITCHER_NO_LAUNCH -eq '1')
 $tempRoot = Join-Path ([IO.Path]::GetTempPath()) ('gpt-to-antigravity-' + [Guid]::NewGuid().ToString('N'))
 $downloadedArchive = $null
 $resolvedSha = $CommitSha
+$installedVersion = ''
 
 try {
   $null = New-Item -ItemType Directory -Force -Path $tempRoot
@@ -23,17 +25,38 @@ try {
     if ($Repo -notmatch '\A[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\z') {
       throw "Invalid repository format: $Repo"
     }
-    if (-not $resolvedSha) {
+
+    $selectedTag = $Tag
+    if (-not $selectedTag -and -not $env:SWITCHER_BRANCH) {
       try {
-        $sha = (Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/commits/$Branch" `
-          -Headers @{ Accept = 'application/vnd.github.sha'; 'User-Agent' = 'gpt-to-antigravity' } -TimeoutSec 8).Trim()
-        if ($sha -match '\A[0-9a-f]{40}\z') { $resolvedSha = $sha }
+        $release = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/releases/latest" `
+          -Headers @{ 'User-Agent' = 'gpt-to-antigravity' } -TimeoutSec 8
+        if ($release.tag_name -and $release.tag_name -match '\A[A-Za-z0-9._-]+\z') {
+          $selectedTag = [string]$release.tag_name
+        }
       } catch {
-        Write-Warning "Could not fetch commit SHA: $($_.Exception.Message)"
+        Write-Verbose "No latest release found, falling back to branch $Branch."
       }
     }
+
     $downloadedArchive = Join-Path $tempRoot 'source.zip'
-    $uri = "https://github.com/$Repo/archive/refs/heads/$Branch.zip"
+    if ($selectedTag) {
+      $uri = "https://github.com/$Repo/archive/refs/tags/$selectedTag.zip"
+      $installedVersion = $selectedTag
+    } else {
+      if (-not $resolvedSha) {
+        try {
+          $sha = (Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$Repo/commits/$Branch" `
+            -Headers @{ Accept = 'application/vnd.github.sha'; 'User-Agent' = 'gpt-to-antigravity' } -TimeoutSec 8).Trim()
+          if ($sha -match '\A[0-9a-f]{40}\z') { $resolvedSha = $sha }
+        } catch {
+          Write-Warning "Could not fetch commit SHA: $($_.Exception.Message)"
+        }
+      }
+      $uri = "https://github.com/$Repo/archive/refs/heads/$Branch.zip"
+      $installedVersion = $resolvedSha
+    }
+
     Write-Output "Downloading $uri..."
     Invoke-WebRequest -UseBasicParsing -Uri $uri -OutFile $downloadedArchive
     $zipFile = $downloadedArchive
@@ -76,10 +99,15 @@ try {
     }
   }
 
-  if ($resolvedSha -match '\A[0-9a-f]{40}\z') {
+  if ($installedVersion -or $resolvedSha) {
     $runtimeDir = Join-Path $InstallDir 'runtime'
     $null = New-Item -ItemType Directory -Force -Path $runtimeDir
-    [IO.File]::WriteAllText((Join-Path $runtimeDir 'installed-commit.txt'), $resolvedSha, [Text.UTF8Encoding]::new($false))
+    if ($installedVersion) {
+      [IO.File]::WriteAllText((Join-Path $runtimeDir 'installed-version.txt'), $installedVersion, [Text.UTF8Encoding]::new($false))
+    }
+    if ($resolvedSha -match '\A[0-9a-f]{40}\z') {
+      [IO.File]::WriteAllText((Join-Path $runtimeDir 'installed-commit.txt'), $resolvedSha, [Text.UTF8Encoding]::new($false))
+    }
   }
 
   & (Join-Path $InstallDir 'install.ps1') -NoLaunch:$skipLaunch
