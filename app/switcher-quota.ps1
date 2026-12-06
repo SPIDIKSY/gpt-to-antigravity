@@ -31,7 +31,8 @@ function Update-GptQuota {
     try {
         $node = Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1
         $helper = Join-Path $PSScriptRoot 'codex-quota.cjs'
-        $start = [Diagnostics.ProcessStartInfo]::new($node.Source, ('"' + $helper + '" ' + $provider))
+        $safeProfile = if ($name -match '\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}\z') { " $name" } else { '' }
+        $start = [Diagnostics.ProcessStartInfo]::new($node.Source, ('"' + $helper + '" ' + $provider + $safeProfile))
         $start.UseShellExecute = $false
         $start.CreateNoWindow = $true
         $start.RedirectStandardOutput = $true
