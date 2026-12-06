@@ -4,8 +4,8 @@ param(
   [switch]$NoAutostart,
   [switch]$NoAutoUpdate,
   [switch]$Quiet,
-  [Nullable[bool]]$AutoStart = $null,
-  [Nullable[bool]]$AutoUpdate = $null
+  [string]$AutoStart = '',
+  [string]$AutoUpdate = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,8 +51,8 @@ if (Test-Path -LiteralPath $settingsFile -PathType Leaf) {
     Write-Verbose 'Ignoring invalid runtime/settings.json.'
   }
 }
-if ($null -ne $AutoStart) { $useAutoStart = [bool]$AutoStart }
-if ($null -ne $AutoUpdate) { $useAutoUpdate = [bool]$AutoUpdate }
+if ($AutoStart -ne '') { $useAutoStart = $AutoStart -match '^(true|1|yes)$' }
+if ($AutoUpdate -ne '') { $useAutoUpdate = $AutoUpdate -match '^(true|1|yes)$' }
 if ($NoAutostart) { $useAutoStart = $false }
 if ($NoAutoUpdate) { $useAutoUpdate = $false }
 
