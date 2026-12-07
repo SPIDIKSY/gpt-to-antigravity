@@ -206,3 +206,53 @@ function Get-SwitcherStatus {
     }
     $checks -join '   |   '
 }
+
+function Test-SwitcherProcessCommandLine([string]$CommandLine, [string]$SwitcherScriptPath) {
+    if (-not $CommandLine -or -not $SwitcherScriptPath) { return $false }
+    if ($CommandLine -match '(?i)(?:^|\s)-Check(?:\s|$)') { return $false }
+    $normCmd = $CommandLine.Replace('/', '\')
+    $normScript = $SwitcherScriptPath.Replace('/', '\')
+    $escaped = [regex]::Escape($normScript)
+    return ($normCmd -match "(?i)(?:^|[\s""'])$escaped(?:[\s""']|$)")
+}
+
+function Stop-SwitcherProcess([string]$RootDir, [int]$GracefulWaitMs = 2000, [int]$ForceWaitMs = 3000) {
+    if (-not $RootDir -or -not (Get-Command Get-CimInstance -ErrorAction SilentlyContinue)) { return @() }
+    $switcherPath = [IO.Path]::Combine($RootDir, 'app', 'switcher.ps1')
+    $matchedPids = @(
+        Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" -ErrorAction SilentlyContinue | Where-Object {
+            $_.ProcessId -ne $PID -and (Test-SwitcherProcessCommandLine ([string]$_.CommandLine) $switcherPath)
+        } | ForEach-Object { [int]$_.ProcessId }
+    )
+    if (-not $matchedPids.Count) { return @() }
+
+    $procs = New-Object System.Collections.Generic.List[System.Diagnostics.Process]
+    try {
+        foreach ($procId in $matchedPids) {
+            try { $procs.Add([Diagnostics.Process]::GetProcessById($procId)) } catch { $null = $null }
+        }
+        if (-not $procs.Count) { return @() }
+
+        [Threading.EventWaitHandle]$exitEvent = $null
+        if ([Threading.EventWaitHandle]::TryOpenExisting('Local\GPTGeminiSwitcher.Exit', [ref]$exitEvent)) {
+            try { $null = $exitEvent.Set() } finally { $exitEvent.Dispose() }
+            $graceDeadline = [DateTime]::UtcNow.AddMilliseconds($GracefulWaitMs)
+            foreach ($proc in $procs) {
+                $remaining = [Math]::Max(0, [int]($graceDeadline - [DateTime]::UtcNow).TotalMilliseconds)
+                if (-not $proc.HasExited) { $null = $proc.WaitForExit($remaining) }
+            }
+        }
+
+        $forceDeadline = [DateTime]::UtcNow.AddMilliseconds($ForceWaitMs)
+        foreach ($proc in $procs) {
+            if (-not $proc.HasExited) {
+                Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+                $remaining = [Math]::Max(0, [int]($forceDeadline - [DateTime]::UtcNow).TotalMilliseconds)
+                if (-not $proc.HasExited) { $null = $proc.WaitForExit($remaining) }
+            }
+        }
+        return @($matchedPids)
+    } finally {
+        foreach ($proc in $procs) { $proc.Dispose() }
+    }
+}

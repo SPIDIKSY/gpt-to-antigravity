@@ -118,5 +118,6 @@ if (-not $Quiet) {
 }
 
 if (-not $NoLaunch) {
+  $null = Stop-SwitcherProcess $root
   & $startPath
 }

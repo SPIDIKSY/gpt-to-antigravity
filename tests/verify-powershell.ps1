@@ -53,8 +53,8 @@ foreach ($file in $psFiles) {
 }
 Assert-True ($syntaxCount -ge 10) "Expected at least 10 .ps1 files, got $syntaxCount"
 
-# 2. Unit tests for Antigravity launch and profile helpers
-. ([IO.Path]::Combine($repoRoot, 'app', 'switcher-antigravity.ps1'))
+# 2. Unit tests for Antigravity launch, profile, and switcher process helpers
+. ([IO.Path]::Combine($repoRoot, 'app', 'switcher-actions.ps1'))
 
 $tempRoot = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'gpt-agy-test-' + [Guid]::NewGuid().ToString('N'))
 $prevCdpEnv = $env:SWITCHER_ANTIGRAVITY_CDP
@@ -182,6 +182,15 @@ try {
     $candidates = @(Get-AntigravityCandidates -LocalAppData $localApp -Profiles $mockProfiles)
     Assert-Equal ([string]$candidates.Count) '1' 'Missing antigravity_ru skipped and duplicate exe deduplicated'
     Assert-Equal $candidates[0] ([IO.Path]::GetFullPath($stdExe)) 'Candidate should match existing exe'
+
+    # Switcher process command-line matching
+    $targetSwitcher = 'C:\Users\demo\AppData\Local\GPT-to-Antigravity\app\switcher.ps1'
+    Assert-True (Test-SwitcherProcessCommandLine 'powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\Users\demo\AppData\Local\GPT-to-Antigravity\app\switcher.ps1"' $targetSwitcher) 'Should match quoted switcher.ps1 path'
+    Assert-True (Test-SwitcherProcessCommandLine 'powershell.exe -File c:/users/demo/appdata/local/gpt-to-antigravity/app/switcher.ps1' $targetSwitcher) 'Should match forward-slash and different-case path'
+    Assert-True (-not (Test-SwitcherProcessCommandLine 'powershell.exe -NoProfile -STA -File "C:\Users\demo\AppData\Local\GPT-to-Antigravity\app\switcher.ps1" -Check' $targetSwitcher)) 'Should reject -Check probe process'
+    Assert-True (-not (Test-SwitcherProcessCommandLine 'powershell.exe -File "C:\Other\app\switcher.ps1"' $targetSwitcher)) 'Should reject switcher.ps1 from another directory'
+    Assert-True (-not (Test-SwitcherProcessCommandLine '"C:\Users\demo\AppData\Local\Programs\antigravity\Antigravity.exe" --remote-debugging-port=0' $targetSwitcher)) 'Should reject Antigravity.exe'
+    Assert-True (-not (Test-SwitcherProcessCommandLine 'powershell.exe -NoProfile -Command "Get-Date"' $targetSwitcher)) 'Should reject unrelated powershell.exe'
 } finally {
     $env:SWITCHER_ANTIGRAVITY_CDP = $prevCdpEnv
     if (Test-Path -LiteralPath $tempRoot) {

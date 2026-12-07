@@ -114,11 +114,13 @@ if ($Check) {
 $instanceName = 'Local\GPTGeminiSwitcher'
 $created = $false
 $activation = New-Object Threading.EventWaitHandle($false, 'AutoReset', "$instanceName.Open")
+$shutdown = New-Object Threading.EventWaitHandle($false, 'AutoReset', "$instanceName.Exit")
 $instance = New-Object Threading.Mutex($true, $instanceName, [ref]$created)
 if (!$created) {
     $null = $activation.Set()
     $instance.Dispose()
     $activation.Dispose()
+    $shutdown.Dispose()
     $script:Exiting = $true
     $window.Close()
     return
@@ -165,6 +167,11 @@ $tray.Add_DoubleClick({ Show-Switcher })
 $timer = New-Object Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromMilliseconds(250)
 $timer.Add_Tick({
+    if ($shutdown.WaitOne(0)) {
+        $script:Exiting = $true
+        $app.Shutdown()
+        return
+    }
     if ($activation.WaitOne(0)) { Show-Switcher }
     Invoke-WindowAction { Update-AccountLogin; Update-GptQuota }
     Publish-WebState
@@ -193,4 +200,5 @@ try {
     $instance.ReleaseMutex()
     $instance.Dispose()
     $activation.Dispose()
+    $shutdown.Dispose()
 }

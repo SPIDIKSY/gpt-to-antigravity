@@ -97,12 +97,6 @@ if ($mode -eq 'release') {
 }
 [IO.File]::WriteAllText($lastCheckFile, [DateTime]::UtcNow.ToString('o'), [Text.UTF8Encoding]::new($false))
 
-$switcherPattern = [regex]::Escape((Join-Path $root 'app\switcher.ps1'))
-$running = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object {
-  $_.CommandLine -match $switcherPattern
-}
-foreach ($proc in $running) {
-  Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
-}
-Start-Sleep -Milliseconds 500
+. (Join-Path $PSScriptRoot 'switcher-actions.ps1')
+$null = Stop-SwitcherProcess $root
 & (Join-Path $root 'start.ps1')
