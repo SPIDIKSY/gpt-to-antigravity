@@ -30,23 +30,33 @@ function Get-SwitcherSettings {
     $file = Join-Path $script:Root 'runtime\settings.json'
     $autoStart = $true
     $autoUpdate = $true
+    $antigravityCdp = $null
     if (Test-Path -LiteralPath $file -PathType Leaf) {
         try {
             $data = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($null -ne $data.autoStart) { $autoStart = [bool]$data.autoStart }
             if ($null -ne $data.autoUpdate) { $autoUpdate = [bool]$data.autoUpdate }
+            if ($data.PSObject.Properties['antigravityCdp']) { $antigravityCdp = $data.antigravityCdp }
         } catch {
             Write-Verbose 'Ignoring invalid runtime/settings.json.'
         }
     }
-    [pscustomobject]@{ autoStart = $autoStart; autoUpdate = $autoUpdate }
+    $result = [pscustomobject]@{ autoStart = $autoStart; autoUpdate = $autoUpdate }
+    if ($null -ne $antigravityCdp) {
+        $result | Add-Member -NotePropertyName antigravityCdp -NotePropertyValue $antigravityCdp
+    }
+    $result
 }
 
 function Set-AutoUpdateSetting([bool]$Enabled) {
     $dir = Join-Path $script:Root 'runtime'
     $null = New-Item -ItemType Directory -Force -Path $dir
     $current = Get-SwitcherSettings
-    $json = @{ autoStart = $current.autoStart; autoUpdate = $Enabled } | ConvertTo-Json -Compress
+    $payload = @{ autoStart = $current.autoStart; autoUpdate = $Enabled }
+    if ($current.PSObject.Properties['antigravityCdp'] -and $null -ne $current.antigravityCdp) {
+        $payload.antigravityCdp = $current.antigravityCdp
+    }
+    $json = $payload | ConvertTo-Json -Compress
     [IO.File]::WriteAllText((Join-Path $dir 'settings.json'), $json, [Text.UTF8Encoding]::new($false))
 }
 

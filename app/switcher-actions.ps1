@@ -5,6 +5,8 @@
     'AGY_LLM_GATEWAY_EXTRA_MODELS'
 )
 
+. (Join-Path $PSScriptRoot 'switcher-antigravity.ps1')
+
 function Clear-GlobalAntigravityGatewayEnv {
     $cleared = @()
     foreach ($name in $script:AntigravityGatewayEnvVars) {
@@ -37,52 +39,80 @@ function Get-PreferredAntigravityProfile {
     $selected = $script:GeminiProfiles | Where-Object {
         $_.id -eq 'gemini-2' -or $_.userDataDir -match 'antigravity_ru_profile[\\/]?$'
     } | Select-Object -First 1
-    if ($selected) { return $selected }
-    $first = $script:GeminiProfiles | Select-Object -First 1
-    if (!$first) { throw 'Папка данных Antigravity не настроена.' }
-    $ruProfile = Join-Path $env:USERPROFILE '.gemini\antigravity_ru_profile'
-    $defaultDataDir = Join-Path $env:APPDATA 'Antigravity'
-    if ($first.userDataDir -ieq $defaultDataDir -and (Test-Path -LiteralPath (Join-Path $ruProfile 'User\globalStorage\state.vscdb') -PathType Leaf)) {
-        return [pscustomobject]@{
-            id = $first.id
-            name = $first.name
-            userDataDir = $ruProfile
-            executable = $first.executable
-            mode = $first.mode
+    if (-not $selected) {
+        $selected = $script:GeminiProfiles | Select-Object -First 1
+    }
+    if (-not $selected) { throw 'Папка данных Antigravity не настроена.' }
+
+    $configuredDir = [Environment]::ExpandEnvironmentVariables([string]$selected.userDataDir)
+    $defaultDir = Join-Path $env:APPDATA 'Antigravity'
+    $runningDir = Get-RunningAntigravityDataDir $defaultDir
+    $resolvedDir = Resolve-AntigravityDataDir -ConfiguredDataDir $configuredDir -DefaultDataDir $defaultDir -RunningDataDir $runningDir
+    if ($resolvedDir -ine $configuredDir) {
+        $cloned = [pscustomobject]@{
+            id = $selected.id
+            name = $selected.name
+            userDataDir = $resolvedDir
+            executable = $selected.executable
+            mode = $selected.mode
+        }
+        if ($selected.PSObject.Properties['extraArgs']) {
+            $cloned | Add-Member -NotePropertyName extraArgs -NotePropertyValue $selected.extraArgs
+        }
+        if ($selected.PSObject.Properties['args']) {
+            $cloned | Add-Member -NotePropertyName args -NotePropertyValue $selected.args
+        }
+        return $cloned
+    }
+    $selected
+}
+
+function Get-AntigravityInstall([string]$PreferredExecutable = '') {
+    $preferredFull = ''
+    if ($PreferredExecutable) {
+        $expanded = [Environment]::ExpandEnvironmentVariables($PreferredExecutable)
+        if ($expanded -and [IO.Path]::IsPathRooted($expanded) -and (Test-Path -LiteralPath $expanded -PathType Leaf)) {
+            $preferredFull = [IO.Path]::GetFullPath($expanded)
         }
     }
-    $first
-}
 
-function Get-AntigravityCandidates {
-    $known = foreach ($folder in 'antigravity','antigravity_ru') {
-        Join-Path $env:LOCALAPPDATA "Programs\$folder\Antigravity.exe"
-    }
-    $custom = foreach ($profile in $script:GeminiProfiles) {
-        [Environment]::ExpandEnvironmentVariables([string]$profile.executable)
-    }
-    @($known) + @($custom) | Where-Object {
-        $_ -and [IO.Path]::IsPathRooted($_) -and (Test-Path -LiteralPath $_ -PathType Leaf)
-    } | Select-Object -Unique
-}
-
-function Get-AntigravityInstall {
     $candidate = Get-AntigravityCandidates | ForEach-Object {
         $exe = Get-Item -LiteralPath $_
         [pscustomobject]@{
             Path = $exe.FullName
             Version = [Version]::new($exe.VersionInfo.FileMajorPart, $exe.VersionInfo.FileMinorPart, $exe.VersionInfo.FileBuildPart, $exe.VersionInfo.FilePrivatePart)
         }
-    } | Sort-Object Version -Descending | Select-Object -First 1
+    } | Sort-Object `
+        @{ Expression = { $_.Version }; Descending = $true }, `
+        @{ Expression = { if ($preferredFull -and $_.Path -ieq $preferredFull) { 1 } else { 0 } }; Descending = $true }, `
+        @{ Expression = { if ($_.Path -match '[\\/]Programs[\\/]antigravity[\\/]Antigravity\.exe$') { 1 } else { 0 } }; Descending = $true } |
+        Select-Object -First 1
     if (!$candidate) { throw 'Установка Antigravity не найдена.' }
     $candidate
 }
 
-function Close-AntigravityWindows {
+function Close-AntigravityWindows([string]$DataDirectory = '') {
     $paths = @(Get-AntigravityCandidates)
     $windows = @(Get-Process -Name Antigravity -ErrorAction SilentlyContinue | Where-Object {
         $_.MainWindowHandle -ne 0 -and $paths -contains $_.Path
     })
+    if ($DataDirectory -and $windows.Count -gt 0) {
+        $targetDir = $DataDirectory.TrimEnd('\', '/')
+        $defaultDir = Join-Path $env:APPDATA 'Antigravity'
+        $cmdByPid = @{}
+        try {
+            Get-CimInstance Win32_Process -Filter "Name='Antigravity.exe'" -ErrorAction SilentlyContinue | ForEach-Object {
+                $cmdByPid[[int]$_.ProcessId] = [string]$_.CommandLine
+            }
+        } catch {
+            Write-Verbose 'Unable to query Antigravity process command lines.'
+        }
+        $windows = @($windows | Where-Object {
+            if (-not $cmdByPid.ContainsKey([int]$_.Id)) { return $true }
+            $procDir = Get-AntigravityProcessUserDataDir $cmdByPid[[int]$_.Id] $defaultDir
+            $procDir -ieq $targetDir
+        })
+    }
     foreach ($process in $windows) {
         if (!$process.HasExited) { $null = $process.CloseMainWindow() }
     }
@@ -105,32 +135,26 @@ function Get-AntigravityDataDirectory($Profile) {
     $fullPath
 }
 
-function Get-AntigravityLaunchArguments([string]$DataDirectory) {
-    $argsList = New-Object System.Collections.Generic.List[string]
-    $argsList.Add('--lang=ru')
-    $argsList.Add('--user-data-dir="' + $DataDirectory + '"')
-    $prismDir = Join-Path $env:USERPROFILE '.gemini\config\plugins\obsidian-prism'
-    $hasPrism = (Test-Path -LiteralPath (Join-Path $prismDir 'plugin.json') -PathType Leaf) -or
-        (Test-Path -LiteralPath (Join-Path $prismDir 'config.json') -PathType Leaf)
-    if ($hasPrism) {
-        $argsList.Add('--remote-debugging-port=0')
-    }
-    return ($argsList -join ' ')
-}
-
 function Start-AntigravityProfile($Profile, [string]$Account) {
     if ($Account -and $Account -notmatch '\A[a-zA-Z0-9][a-zA-Z0-9_-]*\z') {
         throw 'Недопустимое имя подключения ccgp.'
     }
-    $install = Get-AntigravityInstall
+    $install = Get-AntigravityInstall ([string]$Profile.executable)
     $dataDirectory = Get-AntigravityDataDirectory $Profile
     if ($Account) { $null = Get-BridgeModels }
     $null = Clear-GlobalAntigravityGatewayEnv
-    Close-AntigravityWindows
+    Close-AntigravityWindows $dataDirectory
+
+    $extraArgs = @()
+    if ($Profile.PSObject.Properties['extraArgs'] -and $Profile.extraArgs) {
+        $extraArgs = if ($Profile.extraArgs -is [string]) { @($Profile.extraArgs) } else { @($Profile.extraArgs) }
+    } elseif ($Profile.PSObject.Properties['args'] -and $Profile.args) {
+        $extraArgs = if ($Profile.args -is [string]) { @($Profile.args) } else { @($Profile.args) }
+    }
 
     $launch = New-Object System.Diagnostics.ProcessStartInfo
     $launch.FileName = $install.Path
-    $launch.Arguments = Get-AntigravityLaunchArguments $dataDirectory
+    $launch.Arguments = Get-AntigravityLaunchArguments -DataDirectory $dataDirectory -ExtraArgs $extraArgs
     $launch.UseShellExecute = $false
     foreach ($name in $script:AntigravityGatewayEnvVars) {
         $launch.EnvironmentVariables.Remove($name)

@@ -77,12 +77,9 @@ if (-not (Get-Command ccgp.exe,ccgp.cmd -ErrorAction SilentlyContinue) -and -not
 
 $profilePath = Join-Path $root 'app\profiles.json'
 if (-not (Test-Path -LiteralPath $profilePath -PathType Leaf)) {
-  $ruProfile = Join-Path $env:USERPROFILE '.gemini\antigravity_ru_profile'
-  $detectedDataDir = if (Test-Path -LiteralPath (Join-Path $ruProfile 'User\globalStorage\state.vscdb') -PathType Leaf) {
-    $ruProfile
-  } else {
-    Join-Path $env:APPDATA 'Antigravity'
-  }
+  $defaultDataDir = Join-Path $env:APPDATA 'Antigravity'
+  $runningDataDir = Get-RunningAntigravityDataDir $defaultDataDir
+  $detectedDataDir = Resolve-AntigravityDataDir -ConfiguredDataDir $defaultDataDir -DefaultDataDir $defaultDataDir -RunningDataDir $runningDataDir
   $template = Get-Content -LiteralPath (Join-Path $root 'profiles.example.json') -Raw -Encoding UTF8
   $template = $template.Replace('%APPDATA%\\Antigravity', $detectedDataDir.Replace('\','\\')).Replace('%APPDATA%', $env:APPDATA.Replace('\','\\')).Replace('%LOCALAPPDATA%', $env:LOCALAPPDATA.Replace('\','\\')).Replace('%ROOT%', $root.Replace('\','\\'))
   [IO.File]::WriteAllText($profilePath, $template, [Text.UTF8Encoding]::new($false))

@@ -6,6 +6,9 @@ on:
       - main
     tags:
       - 'v*'
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: write
@@ -25,8 +28,10 @@ jobs:
           node --check app/bridges/agy-openai-bridge.cjs
           node --check app/bridges/claude-gateway-bridge.cjs
           node --check app/bridges/start.cjs
-          node -e "JSON.parse(require('fs').readFileSync('package.json','utf8')); JSON.parse(require('fs').readFileSync('app/repo.json','utf8'));"
+          node -e "for (const f of ['package.json','app/repo.json','app/switcher-ports.json','profiles.example.json']) JSON.parse(require('fs').readFileSync(f,'utf8'));"
           node -e "const s = require('fs').readFileSync('bootstrap.ps1','utf8'); if (/[^\x00-\x7F]/.test(s)) { console.error('Non-ASCII char in bootstrap.ps1'); process.exit(1); }"
+      - name: Verify PowerShell syntax and unit tests
+        run: pwsh -NoProfile -File tests/verify-powershell.ps1
 
   release:
     needs: verify

@@ -1,6 +1,6 @@
 {
   "name": "gpt-to-antigravity",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "private": true,
   "description": "Windows tray utility to use your ChatGPT (Codex) subscription in Google Antigravity and Claude Desktop while keeping native Gemini as default.",
   "license": "MIT",
@@ -20,6 +20,7 @@
     "install:app": "powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1",
     "uninstall:app": "powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1 -Uninstall",
     "start": "powershell -NoProfile -ExecutionPolicy Bypass -File ./start.ps1",
+    "test": "powershell -NoProfile -ExecutionPolicy Bypass -File ./tests/verify-powershell.ps1",
     "check": "powershell -NoProfile -STA -ExecutionPolicy Bypass -File ./app/switcher.ps1 -Check",
     "check-update": "powershell -NoProfile -ExecutionPolicy Bypass -File ./app/check-update.ps1 -CheckOnly"
   }

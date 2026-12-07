@@ -67,9 +67,6 @@ if (-not $remote) {
   $remote = $sha
 }
 
-$null = New-Item -ItemType Directory -Force -Path $logDir
-[IO.File]::WriteAllText($lastCheckFile, [DateTime]::UtcNow.ToString('o'), [Text.UTF8Encoding]::new($false))
-
 $local = if (Test-Path -LiteralPath $versionFile -PathType Leaf) {
   (Get-Content -LiteralPath $versionFile -Raw -Encoding UTF8).Trim()
 } elseif (Test-Path -LiteralPath $commitFile -PathType Leaf) {
@@ -83,7 +80,11 @@ if ($CheckOnly) {
   return
 }
 
-if ($local -eq $remote) { return }
+$null = New-Item -ItemType Directory -Force -Path $logDir
+if ($local -eq $remote) {
+  [IO.File]::WriteAllText($lastCheckFile, [DateTime]::UtcNow.ToString('o'), [Text.UTF8Encoding]::new($false))
+  return
+}
 
 $logLine = "$([DateTime]::UtcNow.ToString('o')) Updating ($mode) $local -> $remote`r`n"
 [IO.File]::AppendAllText((Join-Path $logDir 'updater.log'), $logLine, [Text.UTF8Encoding]::new($false))
@@ -94,6 +95,7 @@ if ($mode -eq 'release') {
 } else {
   & $boot -Install -Repo $cfg.repo -Branch $cfg.branch -InstallDir $root -CommitSha $remote -NoLaunch
 }
+[IO.File]::WriteAllText($lastCheckFile, [DateTime]::UtcNow.ToString('o'), [Text.UTF8Encoding]::new($false))
 
 $switcherPattern = [regex]::Escape((Join-Path $root 'app\switcher.ps1'))
 $running = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object {
