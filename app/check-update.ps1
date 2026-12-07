@@ -67,6 +67,18 @@ if (-not $remote) {
   $remote = $sha
 }
 
+function Test-RemoteVersionNewer([string]$LocalVersion, [string]$RemoteVersion) {
+  if (-not $RemoteVersion) { return $false }
+  if (-not $LocalVersion) { return $true }
+  $localMatch = [regex]::Match($LocalVersion, '\Av?(\d+\.\d+\.\d+)\z')
+  $remoteMatch = [regex]::Match($RemoteVersion, '\Av?(\d+\.\d+\.\d+)\z')
+  if ($localMatch.Success -and $remoteMatch.Success) {
+    return ([Version]$remoteMatch.Groups[1].Value -gt [Version]$localMatch.Groups[1].Value)
+  }
+  return ($LocalVersion -ne $RemoteVersion)
+}
+
+$isGit = Test-Path -LiteralPath (Join-Path $root '.git')
 $local = if (Test-Path -LiteralPath $versionFile -PathType Leaf) {
   (Get-Content -LiteralPath $versionFile -Raw -Encoding UTF8).Trim()
 } elseif (Test-Path -LiteralPath $commitFile -PathType Leaf) {
@@ -74,14 +86,15 @@ $local = if (Test-Path -LiteralPath $versionFile -PathType Leaf) {
 } elseif ($mode -eq 'release' -and (Test-Path -LiteralPath $pkgFile -PathType Leaf)) {
   'v' + (Get-Content -LiteralPath $pkgFile -Raw -Encoding UTF8 | ConvertFrom-Json).version
 } else { '' }
+$updateAvailable = Test-RemoteVersionNewer $local $remote
 
 if ($CheckOnly) {
-  @{ channel = $mode; local = $local; remote = $remote; updateAvailable = ($local -ne $remote); autoUpdate = $autoUpdateEnabled } | ConvertTo-Json -Compress
+  @{ channel = $mode; local = $local; remote = $remote; updateAvailable = $updateAvailable; autoUpdate = $autoUpdateEnabled; isGit = $isGit } | ConvertTo-Json -Compress
   return
 }
 
 $null = New-Item -ItemType Directory -Force -Path $logDir
-if ($local -eq $remote) {
+if (-not $updateAvailable) {
   [IO.File]::WriteAllText($lastCheckFile, [DateTime]::UtcNow.ToString('o'), [Text.UTF8Encoding]::new($false))
   return
 }

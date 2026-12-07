@@ -21,6 +21,8 @@ function Publish-WebState {
         canCancel = $ui.CancelSignIn.IsEnabled
         clearName = $script:ClearNewName
         quota = $script:QuotaState
+        version = $script:AppVersion
+        update = $script:UpdateState
     } | ConvertTo-Json -Compress -Depth 6
     if ($state -ne $script:WebState) {
         $script:WebView.CoreWebView2.PostWebMessageAsJson($state)
@@ -44,6 +46,10 @@ function Receive-DesktopMessage($EventArgs) {
             $ui[$message.name].SelectedItem = $message.value
             if ($message.name -eq 'AgyAccount') { Reset-GptQuota }
         }
+    } elseif ($action -eq 'CheckUpdate') {
+        Start-UpdateLookup -Interactive
+    } elseif ($action -eq 'InstallUpdate') {
+        Start-UpdateInstall
     } elseif ($action -in 'RefreshStatus','ApplyAgy','AgyModels','ApplyClaude','OpenDesktop','DesktopGuide','SignIn','RefreshAccounts','AddAccount','CancelSignIn') {
         if ($action -eq 'AddAccount') {
             if ($message.name -isnot [string] -or $message.name -notmatch '\A[a-zA-Z0-9][a-zA-Z0-9-]{0,39}\z') { return }

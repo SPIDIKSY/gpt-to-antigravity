@@ -85,3 +85,11 @@ select { display: block; margin-bottom: 12px; }
 .quota-row progress { display: block; width: 100%; height: 7px; margin: 6px 0 3px; appearance: none; }
 .quota-row progress::-webkit-progress-bar { background: var(--well); border-radius: 12px; }
 .quota-row progress::-webkit-progress-value { background: var(--accent); border-radius: 12px; }
+.app-update { margin-top: 14px; padding: 11px 10px 4px; border-top: 1px solid var(--stroke); display: grid; gap: 6px; }
+.app-update.has-update { padding: 10px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-bg); }
+.version-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 12px; }
+.version-badge { font-weight: 650; color: var(--text); }
+.update-note { color: var(--quiet); font-size: 11px; }
+.app-update.has-update .update-note { color: var(--mint); font-weight: 650; }
+.update-actions { display: grid; gap: 4px; justify-items: start; }
+.update-btn { width: 100%; padding: 7px 10px; font-size: 12px; }

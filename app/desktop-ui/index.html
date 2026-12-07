@@ -19,7 +19,17 @@
     <section class="services" aria-label="Состояние мостов">
       <h2>Локальные мосты</h2>
       <ul id="services"><li>Проверка…</li></ul>
-      <button class="text-button" data-action="RefreshStatus">Обновить</button>
+      <button type="button" class="text-button" data-action="RefreshStatus">Обновить</button>
+    </section>
+    <section class="app-update" id="app-update" aria-label="Версия и обновления">
+      <div class="version-row">
+        <span class="version-badge" id="app-version">v…</span>
+        <span class="update-note" id="update-note"></span>
+      </div>
+      <div class="update-actions">
+        <button type="button" class="primary update-btn" id="install-update" data-action="InstallUpdate" hidden>Обновить</button>
+        <button type="button" class="text-button" id="check-update" data-action="CheckUpdate">Проверить обновления</button>
+      </div>
     </section>
   </aside>
   <main>

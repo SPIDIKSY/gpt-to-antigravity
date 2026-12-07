@@ -104,6 +104,69 @@ function renderQuota(quota) {
   }
 }
 
+function renderUpdate(version, update) {
+  const box = document.getElementById('app-update');
+  const verEl = document.getElementById('app-version');
+  const noteEl = document.getElementById('update-note');
+  const installBtn = document.getElementById('install-update');
+  const checkBtn = document.getElementById('check-update');
+  if (!box || !verEl || !noteEl || !installBtn || !checkBtn) return;
+
+  const info = update || {};
+  const stateName = info.state || 'idle';
+  const current = info.current || version || 'v…';
+  const latest = info.latest || '';
+
+  box.classList.toggle('has-update', stateName === 'available' || stateName === 'updating');
+  verEl.textContent = stateName === 'available' && latest ? current + ' → ' + latest : current;
+
+  if (stateName === 'checking') {
+    noteEl.textContent = 'Проверка…';
+    installBtn.hidden = true;
+    checkBtn.hidden = false;
+    checkBtn.disabled = true;
+    checkBtn.textContent = 'Проверка…';
+  } else if (stateName === 'available') {
+    if (info.isGit) {
+      noteEl.textContent = 'git pull';
+      installBtn.hidden = true;
+      checkBtn.hidden = false;
+      checkBtn.disabled = false;
+      checkBtn.textContent = 'Проверить снова';
+    } else {
+      noteEl.textContent = 'Доступно';
+      installBtn.hidden = false;
+      installBtn.disabled = false;
+      installBtn.textContent = latest ? 'Обновить до ' + latest : 'Обновить';
+      checkBtn.hidden = true;
+    }
+  } else if (stateName === 'updating') {
+    noteEl.textContent = 'Обновление…';
+    installBtn.hidden = false;
+    installBtn.disabled = true;
+    installBtn.textContent = 'Обновляю…';
+    checkBtn.hidden = true;
+  } else if (stateName === 'upToDate') {
+    noteEl.textContent = 'Актуально';
+    installBtn.hidden = true;
+    checkBtn.hidden = false;
+    checkBtn.disabled = false;
+    checkBtn.textContent = 'Проверить обновления';
+  } else if (stateName === 'error') {
+    noteEl.textContent = 'Ошибка';
+    installBtn.hidden = true;
+    checkBtn.hidden = false;
+    checkBtn.disabled = false;
+    checkBtn.textContent = 'Повторить';
+  } else {
+    noteEl.textContent = '';
+    installBtn.hidden = true;
+    checkBtn.hidden = false;
+    checkBtn.disabled = false;
+    checkBtn.textContent = 'Проверить обновления';
+  }
+}
+
 function render(state) {
   if (!state || state.type !== 'state') return;
   showMode(state.mode);
@@ -116,6 +179,7 @@ function render(state) {
   document.querySelector('[data-action="CancelSignIn"]').hidden = !state.canCancel;
   if (state.clearName) accountName.value = '';
   renderQuota(state.quota);
+  renderUpdate(state.version, state.update);
 }
 
 for (const button of navigation) button.addEventListener('click', () => selectPage(button.dataset.page));

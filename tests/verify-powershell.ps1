@@ -53,8 +53,9 @@ foreach ($file in $psFiles) {
 }
 Assert-True ($syntaxCount -ge 10) "Expected at least 10 .ps1 files, got $syntaxCount"
 
-# 2. Unit tests for Antigravity launch, profile, and switcher process helpers
+# 2. Unit tests for Antigravity launch, profile, switcher process, and update helpers
 . ([IO.Path]::Combine($repoRoot, 'app', 'switcher-actions.ps1'))
+. ([IO.Path]::Combine($repoRoot, 'app', 'switcher-update.ps1'))
 
 $tempRoot = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'gpt-agy-test-' + [Guid]::NewGuid().ToString('N'))
 $prevCdpEnv = $env:SWITCHER_ANTIGRAVITY_CDP
@@ -191,6 +192,23 @@ try {
     Assert-True (-not (Test-SwitcherProcessCommandLine 'powershell.exe -File "C:\Other\app\switcher.ps1"' $targetSwitcher)) 'Should reject switcher.ps1 from another directory'
     Assert-True (-not (Test-SwitcherProcessCommandLine '"C:\Users\demo\AppData\Local\Programs\antigravity\Antigravity.exe" --remote-debugging-port=0' $targetSwitcher)) 'Should reject Antigravity.exe'
     Assert-True (-not (Test-SwitcherProcessCommandLine 'powershell.exe -NoProfile -Command "Get-Date"' $targetSwitcher)) 'Should reject unrelated powershell.exe'
+
+    # Version reading & semver comparison
+    $verRootPkg = New-TempDir $tempRoot 'ver-pkg'
+    [IO.File]::WriteAllText([IO.Path]::Combine($verRootPkg, 'package.json'), '{"version":"1.1.6"}', [Text.UTF8Encoding]::new($false))
+    Assert-Equal (Get-SwitcherVersion $verRootPkg) 'v1.1.6' 'Get-SwitcherVersion reads package.json'
+
+    $verRootTxt = New-TempDir $tempRoot 'ver-txt'
+    $null = New-TempDir $verRootTxt 'runtime'
+    [IO.File]::WriteAllText([IO.Path]::Combine($verRootTxt, 'runtime', 'installed-version.txt'), 'v1.1.5', [Text.UTF8Encoding]::new($false))
+    Assert-Equal (Get-SwitcherVersion $verRootTxt) 'v1.1.5' 'Get-SwitcherVersion falls back to installed-version.txt'
+
+    Assert-True (Test-SwitcherRemoteNewer 'v1.1.6' 'v1.1.7') 'v1.1.7 should be newer than v1.1.6'
+    Assert-True (-not (Test-SwitcherRemoteNewer 'v1.1.6' 'v1.1.6')) 'Same version should not be newer'
+    Assert-True (-not (Test-SwitcherRemoteNewer 'v1.1.7' 'v1.1.6')) 'Older remote version should not trigger downgrade'
+    Assert-True (Test-SwitcherRemoteNewer '' 'v1.1.6') 'Empty local version should allow update'
+    Assert-True (Test-SwitcherRemoteNewer 'abc123' 'def456') 'Different non-semver SHA should be treated as update'
+    Assert-True (-not (Test-SwitcherRemoteNewer 'abc123' 'abc123')) 'Identical non-semver SHA should not be treated as update'
 } finally {
     $env:SWITCHER_ANTIGRAVITY_CDP = $prevCdpEnv
     if (Test-Path -LiteralPath $tempRoot) {

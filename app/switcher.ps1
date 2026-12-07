@@ -15,6 +15,7 @@ $script:AgyBridgePort = $script:Ports.antigravity
 . (Join-Path $PSScriptRoot 'switcher-webview.ps1')
 . (Join-Path $PSScriptRoot 'switcher-quota.ps1')
 . (Join-Path $PSScriptRoot 'switcher-desktop.ps1')
+. (Join-Path $PSScriptRoot 'switcher-update.ps1')
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms, System.Drawing
 
@@ -60,14 +61,6 @@ function Set-AutoUpdateSetting([bool]$Enabled) {
     [IO.File]::WriteAllText((Join-Path $dir 'settings.json'), $json, [Text.UTF8Encoding]::new($false))
 }
 
-function Start-UpdateCheck([switch]$Force) {
-    $checker = Join-Path $PSScriptRoot 'check-update.ps1'
-    if (!(Test-Path -LiteralPath $checker -PathType Leaf)) { return }
-    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $checker + '"'))
-    if ($Force) { $argList += '-Force' }
-    Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList $argList | Out-Null
-}
-
 function Show-Switcher {
     $window.Show()
     $window.WindowState = 'Normal'
@@ -77,10 +70,12 @@ function Show-Switcher {
     Publish-WebState
 }
 
+Initialize-UpdateState $script:Root
 $profiles = Get-SwitcherProfiles
 $script:GeminiProfiles = @($profiles.gemini | Where-Object { $_ -and $_.name })
 $xaml = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'switcher.xaml') -Raw -Encoding UTF8
 $window = [Windows.Markup.XamlReader]::Parse($xaml)
+$window.Title = "GPT to Antigravity · $script:AppVersion"
 $ui = @{}
 $controls = 'Pages','BridgeStatus','Result','RefreshStatus','AgyMode','AgyAccountRow','AgyAccount',
     'ApplyAgy','AgyModels','ClaudeAccount','ApplyClaude','OpenDesktop','DesktopGuide','SavedAccounts',
@@ -134,21 +129,21 @@ $menu = New-Object Windows.Forms.ContextMenuStrip
 $menu.ShowImageMargin = $false
 $menu.ShowCheckMargin = $false
 $menu.Font = [Drawing.Font]::new('Segoe UI', 10)
+$versionItem = $menu.Items.Add("GPT to Antigravity · $script:AppVersion")
+$versionItem.Enabled = $false
+$null = $menu.Items.Add('-')
 $null = $menu.Items.Add('Открыть Switcher', $null, { Show-Switcher })
 $null = $menu.Items.Add('Запустить или проверить мосты', $null, { Invoke-WindowAction { Start-BridgeLauncher } })
-$null = $menu.Items.Add('Проверить обновления', $null, { Invoke-WindowAction {
-    Start-UpdateCheck -Force
-    $ui.Result.Text = 'Проверка обновлений запущена в фоне.'
-} })
+$script:TrayUpdateItem = $menu.Items.Add('Проверить обновления', $null, { Invoke-WindowAction { Start-UpdateLookup -Interactive -FromTray } })
 $initialSettings = Get-SwitcherSettings
-$autoUpdateLabel = if ($initialSettings.autoUpdate) { 'Автообновление: вкл' } else { 'Автообновление: выкл' }
+$autoUpdateLabel = if ($initialSettings.autoUpdate) { 'Автопроверка обновлений: вкл' } else { 'Автопроверка обновлений: выкл' }
 $autoUpdateMenuItem = $menu.Items.Add($autoUpdateLabel, $null, {
     param($sender, $eventArgs)
     Invoke-WindowAction {
         $next = -not (Get-SwitcherSettings).autoUpdate
         Set-AutoUpdateSetting $next
-        $sender.Text = if ($next) { 'Автообновление: вкл' } else { 'Автообновление: выкл' }
-        $ui.Result.Text = if ($next) { 'Автообновление включено.' } else { 'Автообновление отключено.' }
+        $sender.Text = if ($next) { 'Автопроверка обновлений: вкл' } else { 'Автопроверка обновлений: выкл' }
+        $ui.Result.Text = if ($next) { 'Автопроверка обновлений включена.' } else { 'Автопроверка обновлений отключена.' }
     }
 })
 $null = $autoUpdateMenuItem
@@ -160,7 +155,8 @@ $null = $menu.Items.Add('Закрыть Switcher', $null, {
 $tray = New-Object Windows.Forms.NotifyIcon
 $trayIcon = [Drawing.Icon]::new((Join-Path $PSScriptRoot 'switcher.ico'))
 $tray.Icon = $trayIcon
-$tray.Text = 'GPT to Antigravity'
+$script:TrayIconRef = $tray
+$tray.Text = ("GPT to Antigravity $script:AppVersion").Substring(0, [Math]::Min(63, ("GPT to Antigravity $script:AppVersion").Length))
 $tray.ContextMenuStrip = $menu
 $tray.Add_DoubleClick({ Show-Switcher })
 
@@ -173,7 +169,7 @@ $timer.Add_Tick({
         return
     }
     if ($activation.WaitOne(0)) { Show-Switcher }
-    Invoke-WindowAction { Update-AccountLogin; Update-GptQuota }
+    Invoke-WindowAction { Update-AccountLogin; Update-GptQuota; Update-AppUpdateCheck }
     Publish-WebState
     if ($script:BridgeProcess -and $script:BridgeProcess.HasExited) {
         $exitCode = $script:BridgeProcess.ExitCode
@@ -187,7 +183,7 @@ try {
     $tray.Visible = $true
     $timer.Start()
     Invoke-WindowAction { Start-BridgeLauncher }
-    if ((Get-SwitcherSettings).autoUpdate) { Invoke-WindowAction { Start-UpdateCheck } }
+    if ((Get-SwitcherSettings).autoUpdate) { Invoke-WindowAction { Start-UpdateLookup } }
     $null = $app.Run()
 } finally {
     $timer.Stop()
@@ -196,6 +192,7 @@ try {
     $menu.Dispose()
     if ($script:WebView) { $script:WebView.Dispose() }
     if ($script:BridgeProcess) { $script:BridgeProcess.Dispose() }
+    if ($script:UpdateQuery -and $script:UpdateQuery.Process) { $script:UpdateQuery.Process.Dispose() }
     Close-AccountLogin
     $instance.ReleaseMutex()
     $instance.Dispose()
