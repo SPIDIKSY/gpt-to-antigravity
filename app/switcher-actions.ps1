@@ -105,6 +105,19 @@ function Get-AntigravityDataDirectory($Profile) {
     $fullPath
 }
 
+function Get-AntigravityLaunchArguments([string]$DataDirectory) {
+    $argsList = New-Object System.Collections.Generic.List[string]
+    $argsList.Add('--lang=ru')
+    $argsList.Add('--user-data-dir="' + $DataDirectory + '"')
+    $prismDir = Join-Path $env:USERPROFILE '.gemini\config\plugins\obsidian-prism'
+    $hasPrism = (Test-Path -LiteralPath (Join-Path $prismDir 'plugin.json') -PathType Leaf) -or
+        (Test-Path -LiteralPath (Join-Path $prismDir 'config.json') -PathType Leaf)
+    if ($hasPrism) {
+        $argsList.Add('--remote-debugging-port=0')
+    }
+    return ($argsList -join ' ')
+}
+
 function Start-AntigravityProfile($Profile, [string]$Account) {
     if ($Account -and $Account -notmatch '\A[a-zA-Z0-9][a-zA-Z0-9_-]*\z') {
         throw 'Недопустимое имя подключения ccgp.'
@@ -117,7 +130,7 @@ function Start-AntigravityProfile($Profile, [string]$Account) {
 
     $launch = New-Object System.Diagnostics.ProcessStartInfo
     $launch.FileName = $install.Path
-    $launch.Arguments = '--lang=ru --user-data-dir="' + $dataDirectory + '"'
+    $launch.Arguments = Get-AntigravityLaunchArguments $dataDirectory
     $launch.UseShellExecute = $false
     foreach ($name in $script:AntigravityGatewayEnvVars) {
         $launch.EnvironmentVariables.Remove($name)
